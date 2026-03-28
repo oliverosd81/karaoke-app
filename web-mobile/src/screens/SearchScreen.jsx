@@ -1,0 +1,203 @@
+import { useState } from 'react'
+
+export default function SearchScreen({ userName, socket, backendUrl, spotifyToken }) {
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [added, setAdded] = useState(null)
+
+  const handleSearch = async (e) => {
+  e.preventDefault()
+  if (!query.trim()) return
+  setLoading(true)
+  try {
+    const res = await fetch(
+      `${backendUrl}/spotify/search?q=${encodeURIComponent(query)}`,
+      {
+        headers: spotifyToken
+          ? { Authorization: `Bearer ${spotifyToken}` }
+          : {}
+      }
+    )
+    const data = await res.json()
+    setResults(data.tracks?.items || [])
+  } catch (err) {
+    console.log('Error búsqueda:', err)
+  } finally {
+    setLoading(false)
+  }
+}
+
+  const handleAddToQueue = (track) => {
+    socket.emit('add_to_queue', {
+      name: userName,
+      track: {
+        id: track.id,
+        uri: track.uri,
+        name: track.name,
+        artist: track.artists.map(a => a.name).join(', '),
+        image: track.album.images[0]?.url,
+        duration_ms: track.duration_ms,
+      }
+    })
+    setAdded(track.id)
+    setTimeout(() => setAdded(null), 3000)
+  }
+
+  return (
+    <div style={styles.container}>
+      <div style={styles.header}>
+        <h2 style={styles.title}>Hola, {userName} 👋</h2>
+        <p style={styles.subtitle}>Busca una canción para cantar</p>
+      </div>
+      <form onSubmit={handleSearch} style={styles.form}>
+        <input
+          style={styles.input}
+          type="text"
+          placeholder="Buscar canción o artista..."
+          value={query}
+          onChange={e => setQuery(e.target.value)}
+        />
+        <button style={styles.button} type="submit" disabled={loading}>
+          {loading ? '...' : 'Buscar'}
+        </button>
+      </form>
+      <div style={styles.results}>
+        {results.map(track => (
+          <div key={track.id} style={styles.trackCard}>
+            <img
+              src={track.album.images[0]?.url}
+              alt={track.name}
+              style={styles.albumArt}
+            />
+            <div style={styles.trackInfo}>
+              <p style={styles.trackName}>{track.name}</p>
+              <p style={styles.trackArtist}>{track.artists.map(a => a.name).join(', ')}</p>
+            </div>
+            <button
+              style={{
+                ...styles.addButton,
+                backgroundColor: added === track.id ? '#158a3e' : '#1db954'
+              }}
+              onClick={() => handleAddToQueue(track)}
+              disabled={added === track.id}
+            >
+              {added === track.id ? '✓' : '+'}
+            </button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const styles = {
+  container: {
+    height: '100dvh',
+    backgroundColor: '#0a0a0f',
+    display: 'flex',
+    flexDirection: 'column',
+    padding: '16px',
+    gap: '12px',
+    boxSizing: 'border-box',
+    overflow: 'hidden',
+  },
+  header: {
+    flexShrink: 0,
+    paddingTop: '8px',
+  },
+  title: {
+    color: '#ffffff',
+    fontSize: '1.3rem',
+    margin: '0 0 4px 0',
+  },
+  subtitle: {
+    color: '#b3b3b3',
+    fontSize: '0.85rem',
+    margin: 0,
+  },
+  form: {
+    display: 'flex',
+    gap: '8px',
+    flexShrink: 0,
+  },
+  input: {
+    flex: 1,
+    padding: '12px 16px',
+    borderRadius: '12px',
+    border: '1px solid #333',
+    backgroundColor: '#12121a',
+    color: '#ffffff',
+    fontSize: '1rem',
+    outline: 'none',
+  },
+  button: {
+    padding: '12px 20px',
+    borderRadius: '12px',
+    border: 'none',
+    backgroundColor: '#1db954',
+    color: '#ffffff',
+    fontSize: '1rem',
+    fontWeight: 'bold',
+    cursor: 'pointer',
+    flexShrink: 0,
+  },
+  results: {
+    flex: 1,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    overflowY: 'auto',
+    paddingBottom: '16px',
+  },
+  trackCard: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    backgroundColor: '#12121a',
+    borderRadius: '12px',
+    padding: '12px',
+    flexShrink: 0,
+  },
+  albumArt: {
+    width: '48px',
+    height: '48px',
+    borderRadius: '6px',
+    objectFit: 'cover',
+    flexShrink: 0,
+  },
+  trackInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  trackName: {
+    color: '#ffffff',
+    fontSize: '0.95rem',
+    margin: '0 0 2px 0',
+    fontWeight: 'bold',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  trackArtist: {
+    color: '#b3b3b3',
+    fontSize: '0.8rem',
+    margin: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  addButton: {
+    width: '36px',
+    height: '36px',
+    borderRadius: '50%',
+    border: 'none',
+    color: '#ffffff',
+    fontSize: '1.2rem',
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+}

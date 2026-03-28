@@ -1,0 +1,75 @@
+import React, { useEffect, useState, useRef } from 'react'
+import { NavigationContainer } from '@react-navigation/native'
+import { createNativeStackNavigator } from '@react-navigation/native-stack'
+import { LogBox, View, ActivityIndicator } from 'react-native'
+import IdleScreen from './src/screens/IdleScreen'
+import PlayerScreen from './src/screens/PlayerScreen'
+import LoginScreen from './src/screens/LoginScreen'
+import { connectSocket } from './src/services/socket'
+import { getAccessToken, sendTokenToBackend } from './src/services/spotify'
+
+LogBox.ignoreLogs(['Expected static flag was missing'])
+
+const Stack = createNativeStackNavigator()
+
+export default function App() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  const [checking, setChecking] = useState(true)
+  const navigationRef = useRef(null)
+
+  useEffect(() => {
+    const init = async () => {
+      const socket = connectSocket()
+      await checkAuth()
+
+      socket.on('track_update', () => {
+        navigationRef.current?.navigate('Player')
+      })
+
+      return () => socket?.disconnect()
+    }
+    init()
+
+    const tokenRefreshInterval = setInterval(async () => {
+      await sendTokenToBackend()
+    }, 30 * 60 * 1000)
+
+    return () => clearInterval(tokenRefreshInterval)
+  }, [])
+
+  const checkAuth = async () => {
+    const token = await getAccessToken()
+    if (token) await sendTokenToBackend()
+    setIsAuthenticated(!!token)
+    setChecking(false)
+  }
+
+  if (checking) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#0a0a0f', alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator size="large" color="#1db954" />
+      </View>
+    )
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <LoginScreen onLoginSuccess={() => {
+        sendTokenToBackend()
+        setIsAuthenticated(true)
+      }} />
+    )
+  }
+
+  return (
+    <NavigationContainer ref={navigationRef}>
+      <Stack.Navigator
+        initialRouteName="Idle"
+        screenOptions={{ headerShown: false }}
+      >
+        <Stack.Screen name="Idle" component={IdleScreen} />
+        <Stack.Screen name="Player" component={PlayerScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  )
+}

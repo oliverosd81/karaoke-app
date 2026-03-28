@@ -1,0 +1,241 @@
+require('dotenv').config()
+const express = require('express')
+const http = require('http')
+const { Server } = require('socket.io')
+const cors = require('cors')
+const axios = require('axios')
+
+const app = express()
+const server = http.createServer(app)
+const io = new Server(server, {
+  cors: { origin: '*' }
+})
+
+app.use(cors())
+app.use(express.json())
+
+app.get('/health', (req, res) => res.json({ status: 'ok' }))
+
+app.post('/auth/token', async (req, res) => {
+  const { code } = req.body
+  console.log('Código recibido:', code ? 'SI' : 'NO')
+  try {
+    const response = await axios.post(
+      'https://accounts.spotify.com/api/token',
+      new URLSearchParams({
+        grant_type: 'authorization_code',
+        code,
+        redirect_uri: process.env.SPOTIFY_REDIRECT_URI,
+      }),
+      {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Authorization: `Basic ${Buffer.from(
+            `${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`
+          ).toString('base64')}`,
+        },
+      }
+    )
+    console.log('Token obtenido OK')
+    res.json(response.data)
+  } catch (err) {
+    console.log('Error Spotify:', err.response?.data || err.message)
+    res.status(400).json({ error: err.response?.data || err.message })
+  }
+})
+
+app.post('/auth/refresh', async (req, res) => {
+  const { refresh_token } = req.body
+  try {
+    const response = await axios.post(
+      'https://accounts.spotify.com/api/token',
+      new URLSearchParams({
+        grant_type: 'refresh_token',
+        refresh_token,
+      }),
+      {
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          Authorization: `Basic ${Buffer.from(
+            `${process.env.SPOTIFY_CLIENT_ID}:${process.env.SPOTIFY_CLIENT_SECRET}`
+          ).toString('base64')}`,
+        },
+      }
+    )
+    res.json(response.data)
+  } catch (err) {
+    res.status(400).json({ error: err.response?.data || err.message })
+  }
+})
+
+let spotifyToken = null
+
+app.post('/spotify/token', (req, res) => {
+  const { access_token } = req.body
+  if (access_token) {
+    spotifyToken = access_token
+    console.log('Token Spotify recibido:', access_token.substring(0, 20) + '...')
+  }
+  res.json({ ok: true })
+})
+
+app.get('/spotify/devices', async (req, res) => {
+  try {
+    const response = await axios.get('https://api.spotify.com/v1/me/player/devices', {
+      headers: { Authorization: `Bearer ${spotifyToken}` }
+    })
+    res.json(response.data)
+  } catch (err) {
+    res.status(400).json({ error: err.response?.data || err.message })
+  }
+})
+
+app.post('/spotify/play', async (req, res) => {
+  const { device_id, uri } = req.body
+  try {
+    await axios.put(
+      `https://api.spotify.com/v1/me/player/play${device_id ? `?device_id=${device_id}` : ''}`,
+      uri ? { uris: [uri] } : {},
+      { headers: { Authorization: `Bearer ${spotifyToken}` } }
+    )
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(400).json({ error: err.response?.data || err.message })
+  }
+})
+
+app.post('/spotify/pause', async (req, res) => {
+  try {
+    await axios.put('https://api.spotify.com/v1/me/player/pause', {}, {
+      headers: { Authorization: `Bearer ${spotifyToken}` }
+    })
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(400).json({ error: err.response?.data || err.message })
+  }
+})
+
+app.post('/spotify/next', async (req, res) => {
+  try {
+    await axios.post('https://api.spotify.com/v1/me/player/next', {}, {
+      headers: { Authorization: `Bearer ${spotifyToken}` }
+    })
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(400).json({ error: err.response?.data || err.message })
+  }
+})
+
+app.post('/spotify/previous', async (req, res) => {
+  try {
+    await axios.post('https://api.spotify.com/v1/me/player/previous', {}, {
+      headers: { Authorization: `Bearer ${spotifyToken}` }
+    })
+    res.json({ ok: true })
+  } catch (err) {
+    res.status(400).json({ error: err.response?.data || err.message })
+  }
+})
+
+app.get('/spotify/current', async (req, res) => {
+  try {
+    const response = await axios.get('https://api.spotify.com/v1/me/player/currently-playing', {
+      headers: { Authorization: `Bearer ${spotifyToken}` }
+    })
+    res.json(response.data || {})
+  } catch (err) {
+    res.status(400).json({ error: err.response?.data || err.message })
+  }
+})
+
+app.get('/spotify/search', async (req, res) => {
+  const { q } = req.query
+  const token = spotifyToken || req.headers.authorization?.replace('Bearer ', '')
+  if (!token) return res.status(401).json({ error: 'No token' })
+  try {
+    const response = await axios.get(
+      `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=10`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    )
+    res.json(response.data)
+  } catch (err) {
+    console.log('Search error:', JSON.stringify(err.response?.data))
+    res.status(400).json({ error: err.response?.data || err.message })
+  }
+})
+
+const connectedClients = {
+  tv: null,
+  users: [],
+  queue: []
+}
+
+let currentTrack = null
+
+const pollCurrentTrack = async () => {
+  if (!spotifyToken) return
+  try {
+    const response = await axios.get(
+      'https://api.spotify.com/v1/me/player/currently-playing',
+      { headers: { Authorization: `Bearer ${spotifyToken}` } }
+    )
+    if (response.data && response.data.item) {
+      const track = {
+        id: response.data.item.id,
+        name: response.data.item.name,
+        artist: response.data.item.artists.map(a => a.name).join(', '),
+        album: response.data.item.album.name,
+        image: response.data.item.album.images[0]?.url,
+        duration_ms: response.data.item.duration_ms,
+        progress_ms: response.data.progress_ms,
+        is_playing: response.data.is_playing,
+      }
+      if (track.id !== currentTrack?.id || Math.abs(track.progress_ms - currentTrack?.progress_ms) > 2000) {
+        currentTrack = track
+        io.emit('track_update', track)
+      } else {
+        currentTrack = track
+        io.emit('progress_update', { progress_ms: track.progress_ms, is_playing: track.is_playing })
+      }
+    }
+  } catch (err) {
+    // silencioso
+  }
+}
+
+setInterval(pollCurrentTrack, 1000)
+
+io.on('connection', (socket) => {
+  console.log('Cliente conectado:', socket.id)
+
+  socket.on('register', ({ role, name }) => {
+    if (role === 'tv') {
+      connectedClients.tv = socket.id
+      console.log('TV registrada:', socket.id)
+    } else if (role === 'user') {
+      connectedClients.users.push({ socketId: socket.id, name })
+      console.log('Usuario registrado:', name)
+      io.to(connectedClients.tv).emit('user_joined', { name })
+      if (spotifyToken) {
+        socket.emit('spotify_token', { token: spotifyToken })
+      }
+    }
+  })
+
+  socket.on('add_to_queue', ({ name, track }) => {
+    console.log(`${name} añadió: ${track.name}`)
+    connectedClients.queue = connectedClients.queue || []
+    connectedClients.queue.push({ name, track })
+    io.emit('queue_updated', { queue: connectedClients.queue })
+  })
+
+  socket.on('disconnect', () => {
+    connectedClients.users = connectedClients.users.filter(
+      u => u.socketId !== socket.id
+    )
+    console.log('Cliente desconectado:', socket.id)
+  })
+})
+
+const PORT = process.env.PORT || 3001
+server.listen(PORT, () => console.log(`Servidor corriendo en puerto ${PORT}`))
