@@ -3,7 +3,7 @@ import { io } from 'socket.io-client'
 import JoinScreen from './screens/JoinScreen'
 import SearchScreen from './screens/SearchScreen'
 
-const BACKEND_URL = 'http://192.168.0.40:3001'
+const BACKEND_URL = 'http://192.168.0.23:3001'
 
 let socket = null
 

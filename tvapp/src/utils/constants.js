@@ -1,4 +1,4 @@
-export const BACKEND_URL = 'http://192.168.0.40:3001'
+export const BACKEND_URL = 'http://192.168.0.23:3001'
 import { SPOTIFY_CLIENT_ID } from '@env'
 
 export const SPOTIFY_CONFIG = {
