@@ -260,10 +260,21 @@ io.on('connection', (socket) => {
   })
 
   socket.on('add_to_queue', ({ name, track }) => {
+    const userSongsInQueue = connectedClients.queue.filter(
+      item => item.name === name
+    ).length
+
+    if (userSongsInQueue >= 2) {
+      socket.emit('queue_limit_reached', {
+        message: 'Ya tienes 2 canciones en la cola. Espera a que suene una antes de añadir más.'
+      })
+      return
+    }
+
     console.log(`${name} añadió: ${track.name}`)
-    connectedClients.queue = connectedClients.queue || []
     connectedClients.queue.push({ name, track })
     io.emit('queue_updated', { queue: connectedClients.queue })
+    socket.emit('queue_add_success', { track })
   })
 
   socket.on('request_current_track', () => {

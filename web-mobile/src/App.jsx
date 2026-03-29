@@ -13,6 +13,7 @@ export default function App() {
   const [spotifyToken, setSpotifyToken] = useState(null)
   const [isNext, setIsNext] = useState(false)
   const [nextTrack, setNextTrack] = useState(null)
+  const [queueError, setQueueError] = useState(null)
 
   useEffect(() => {
     socket = io(BACKEND_URL, { transports: ['websocket'] })
@@ -22,6 +23,10 @@ export default function App() {
     socket.on('you_are_next', ({ track }) => {
       setIsNext(true)
       setNextTrack(track)
+    })
+    socket.on('queue_limit_reached', ({ message }) => {
+      setQueueError(message)
+      setTimeout(() => setQueueError(null), 4000)
     })
     return () => socket?.disconnect()
   }, [])
@@ -44,6 +49,7 @@ export default function App() {
       isNext={isNext}
       nextTrack={nextTrack}
       onNextDismiss={() => setIsNext(false)}
+      queueError={queueError}
     />
   )
 }

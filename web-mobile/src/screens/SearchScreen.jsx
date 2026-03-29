@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function SearchScreen({ userName, socket, backendUrl, spotifyToken, isNext, nextTrack, onNextDismiss }) {
+export default function SearchScreen({ userName, socket, backendUrl, spotifyToken, isNext, nextTrack, onNextDismiss, queueError }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
@@ -63,6 +63,12 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
             </div>
           </div>
           <button style={styles.nextBannerClose} onClick={onNextDismiss}>✕</button>
+        </div>
+      )}
+      {queueError && (
+        <div style={styles.errorBanner}>
+          <span style={styles.errorIcon}>⚠️</span>
+          <p style={styles.errorText}>{queueError}</p>
         </div>
       )}
       <div style={styles.header}>
@@ -290,5 +296,27 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
+  },
+  errorBanner: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#e53e3e',
+    padding: '16px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    zIndex: 1000,
+    boxShadow: '0 4px 20px rgba(229, 62, 62, 0.4)',
+  },
+  errorIcon: {
+    fontSize: '1.5rem',
+  },
+  errorText: {
+    color: '#ffffff',
+    fontSize: '0.9rem',
+    margin: 0,
+    fontWeight: 'bold',
   },
 }
