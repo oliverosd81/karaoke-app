@@ -11,12 +11,18 @@ export default function App() {
   const [userName, setUserName] = useState(null)
   const [connected, setConnected] = useState(false)
   const [spotifyToken, setSpotifyToken] = useState(null)
+  const [isNext, setIsNext] = useState(false)
+  const [nextTrack, setNextTrack] = useState(null)
 
   useEffect(() => {
     socket = io(BACKEND_URL, { transports: ['websocket'] })
     socket.on('connect', () => setConnected(true))
     socket.on('disconnect', () => setConnected(false))
     socket.on('spotify_token', ({ token }) => setSpotifyToken(token))
+    socket.on('you_are_next', ({ track }) => {
+      setIsNext(true)
+      setNextTrack(track)
+    })
     return () => socket?.disconnect()
   }, [])
 
@@ -35,6 +41,9 @@ export default function App() {
       socket={socket}
       backendUrl={BACKEND_URL}
       spotifyToken={spotifyToken}
+      isNext={isNext}
+      nextTrack={nextTrack}
+      onNextDismiss={() => setIsNext(false)}
     />
   )
 }

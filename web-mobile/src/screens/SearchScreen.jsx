@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function SearchScreen({ userName, socket, backendUrl, spotifyToken }) {
+export default function SearchScreen({ userName, socket, backendUrl, spotifyToken, isNext, nextTrack, onNextDismiss }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
@@ -53,6 +53,18 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
 
   return (
     <div style={styles.container}>
+      {isNext && (
+        <div style={styles.nextBanner}>
+          <div style={styles.nextBannerContent}>
+            <span style={styles.nextBannerIcon}>🎤</span>
+            <div>
+              <p style={styles.nextBannerTitle}>¡Prepárate, eres el siguiente!</p>
+              <p style={styles.nextBannerTrack}>{nextTrack?.name} — {nextTrack?.artist}</p>
+            </div>
+          </div>
+          <button style={styles.nextBannerClose} onClick={onNextDismiss}>✕</button>
+        </div>
+      )}
       <div style={styles.header}>
         <div style={styles.headerTop}>
           <div>
@@ -122,6 +134,46 @@ const styles = {
     gap: '12px',
     boxSizing: 'border-box',
     overflow: 'hidden',
+  },
+  nextBanner: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: '#1db954',
+    padding: '16px',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 1000,
+    boxShadow: '0 4px 20px rgba(29, 185, 84, 0.4)',
+  },
+  nextBannerContent: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+  },
+  nextBannerIcon: {
+    fontSize: '2rem',
+  },
+  nextBannerTitle: {
+    color: '#ffffff',
+    fontWeight: 'bold',
+    fontSize: '1rem',
+    margin: 0,
+  },
+  nextBannerTrack: {
+    color: 'rgba(255,255,255,0.85)',
+    fontSize: '0.85rem',
+    margin: '4px 0 0 0',
+  },
+  nextBannerClose: {
+    background: 'none',
+    border: 'none',
+    color: '#ffffff',
+    fontSize: '1.2rem',
+    cursor: 'pointer',
+    padding: '4px 8px',
   },
   header: {
     flexShrink: 0,

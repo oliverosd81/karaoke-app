@@ -170,7 +170,8 @@ const connectedClients = {
   queue: []
 }
 
-let currentTrack = null
+let lastTrackId = null
+let nextUserNotified = false
 
 const pollCurrentTrack = async () => {
   if (!spotifyToken) return
@@ -180,7 +181,6 @@ const pollCurrentTrack = async () => {
       { headers: { Authorization: `Bearer ${spotifyToken}` } }
     )
     if (response.data && response.data.item) {
-      console.log('Emitiendo track:', response.data.item.name)
       const track = {
         id: response.data.item.id,
         name: response.data.item.name,
@@ -191,12 +191,44 @@ const pollCurrentTrack = async () => {
         progress_ms: response.data.progress_ms,
         is_playing: response.data.is_playing,
       }
-      if (track.id !== currentTrack?.id || Math.abs(track.progress_ms - currentTrack?.progress_ms) > 2000) {
+
+      if (track.id !== lastTrackId) {
+        lastTrackId = track.id
         currentTrack = track
+        nextUserNotified = false
+
+        if (connectedClients.queue.length > 0) {
+          connectedClients.queue.shift()
+          io.emit('queue_updated', { queue: connectedClients.queue })
+        }
+
         io.emit('track_update', track)
       } else {
         currentTrack = track
-        io.emit('progress_update', { progress_ms: track.progress_ms, is_playing: track.is_playing })
+        io.emit('progress_update', {
+          progress_ms: track.progress_ms,
+          is_playing: track.is_playing,
+        })
+
+        // Notificar al siguiente cuando quedan 35 segundos
+        const timeRemaining = track.duration_ms - track.progress_ms
+        if (
+          timeRemaining <= 35000 &&
+          timeRemaining > 0 &&
+          !nextUserNotified &&
+          connectedClients.queue.length > 0 &&
+          track.is_playing
+        ) {
+          nextUserNotified = true
+          const nextUser = connectedClients.queue[0]
+          const userSocket = connectedClients.users.find(u => u.name === nextUser.name)
+          if (userSocket) {
+            console.log(`Notificando a ${nextUser.name} — quedan ${Math.round(timeRemaining / 1000)}s`)
+            io.to(userSocket.socketId).emit('you_are_next', {
+              track: nextUser.track,
+            })
+          }
+        }
       }
     }
   } catch (err) {
