@@ -14,35 +14,41 @@ export default function PlayerScreen() {
   const progressRef = useRef(0)
 
   useEffect(() => {
-    const socket = getSocket()
-    if (!socket) return
+  const socket = getSocket()
+  if (!socket) return
 
-    socket.on('track_update', async (newTrack) => {
-      setTrack(newTrack)
-      setProgress(newTrack.progress_ms)
-      progressRef.current = newTrack.progress_ms
-      const fetchedLyrics = await getLyrics(
-        newTrack.name,
-        newTrack.artist,
-        newTrack.album,
-        newTrack.duration_ms
-      )
-      lyricsRef.current = fetchedLyrics || []
-      setLyrics(fetchedLyrics || [])
-      setCurrentLine(0)
-    })
+  socket.on('track_update', async (newTrack) => {
+    setTrack(newTrack)
+    setProgress(newTrack.progress_ms)
+    progressRef.current = newTrack.progress_ms
+    const fetchedLyrics = await getLyrics(
+      newTrack.name,
+      newTrack.artist,
+      newTrack.album,
+      newTrack.duration_ms
+    )
+    lyricsRef.current = fetchedLyrics || []
+    setLyrics(fetchedLyrics || [])
+    setCurrentLine(0)
+  })
 
-    socket.on('progress_update', ({ progress_ms }) => {
-      setProgress(progress_ms)
-      progressRef.current = progress_ms
-      updateCurrentLine(progress_ms)
-    })
+  socket.on('progress_update', ({ progress_ms }) => {
+    setProgress(progress_ms)
+    progressRef.current = progress_ms
+    updateCurrentLine(progress_ms)
+  })
 
-    return () => {
-      socket.off('track_update')
-      socket.off('progress_update')
-    }
-  }, [])
+  // Pequeño delay para asegurar que el listener está registrado
+  const timer = setTimeout(() => {
+    socket.emit('request_current_track')
+  }, 300)
+
+  return () => {
+    clearTimeout(timer)
+    socket.off('track_update')
+    socket.off('progress_update')
+  }
+}, [])
 
   const updateCurrentLine = (progress_ms) => {
     const lines = lyricsRef.current
@@ -191,14 +197,18 @@ const styles = StyleSheet.create({
     fontSize: 28,
     color: COLORS.textMuted,
     textAlign: 'center',
-    height: 56,
-    lineHeight: 56,
-    marginBottom: 8,
+    minHeight: 56,
+    lineHeight: 40,
+    marginBottom: 12,
+    flexWrap: 'wrap',
+    paddingHorizontal: 16,
   },
   lyricActive: {
     fontSize: 36,
     color: COLORS.text,
     fontWeight: 'bold',
+    minHeight: 56,
+    lineHeight: 44,
   },
   lyricPrev: {
     fontSize: 28,

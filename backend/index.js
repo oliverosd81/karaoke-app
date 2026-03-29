@@ -180,6 +180,7 @@ const pollCurrentTrack = async () => {
       { headers: { Authorization: `Bearer ${spotifyToken}` } }
     )
     if (response.data && response.data.item) {
+      console.log('Emitiendo track:', response.data.item.name)
       const track = {
         id: response.data.item.id,
         name: response.data.item.name,
@@ -227,6 +228,12 @@ io.on('connection', (socket) => {
     connectedClients.queue = connectedClients.queue || []
     connectedClients.queue.push({ name, track })
     io.emit('queue_updated', { queue: connectedClients.queue })
+  })
+
+  socket.on('request_current_track', () => {
+    if (currentTrack) {
+      socket.emit('track_update', currentTrack)
+    }
   })
 
   socket.on('disconnect', () => {

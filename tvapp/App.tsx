@@ -1,32 +1,35 @@
 import React, { useEffect, useState, useRef } from 'react'
-import { NavigationContainer } from '@react-navigation/native'
+import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { LogBox, View, ActivityIndicator } from 'react-native'
 import IdleScreen from './src/screens/IdleScreen'
 import PlayerScreen from './src/screens/PlayerScreen'
 import LoginScreen from './src/screens/LoginScreen'
-import { connectSocket } from './src/services/socket'
+import { connectSocket, disconnectSocket } from './src/services/socket'
 import { getAccessToken, sendTokenToBackend } from './src/services/spotify'
 
 LogBox.ignoreLogs(['Expected static flag was missing'])
 
-const Stack = createNativeStackNavigator()
+type RootStackParamList = {
+  Idle: undefined
+  Player: undefined
+}
+
+const Stack = createNativeStackNavigator<RootStackParamList>()
 
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [checking, setChecking] = useState(true)
-  const navigationRef = useRef(null)
+  const navigationRef = useRef<NavigationContainerRef<RootStackParamList>>(null)
 
   useEffect(() => {
     const init = async () => {
       const socket = connectSocket()
       await checkAuth()
 
-      socket.on('track_update', () => {
+      socket.on('track_update', (_track: unknown) => {
         navigationRef.current?.navigate('Player')
       })
-
-      return () => socket?.disconnect()
     }
     init()
 
@@ -34,7 +37,10 @@ export default function App() {
       await sendTokenToBackend()
     }, 30 * 60 * 1000)
 
-    return () => clearInterval(tokenRefreshInterval)
+    return () => {
+      clearInterval(tokenRefreshInterval)
+      disconnectSocket()
+    }
   }, [])
 
   const checkAuth = async () => {

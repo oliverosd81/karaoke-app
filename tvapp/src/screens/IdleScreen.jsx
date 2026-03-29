@@ -5,7 +5,7 @@ import { COLORS, FONTS } from '../utils/constants'
 import { getDevices, playTrack } from '../services/spotify'
 import { getSocket } from '../services/socket'
 
-const WEB_URL = 'http://192.168.0.40:5173'
+const WEB_URL = 'http://192.168.0.23:5173'
 
 export default function IdleScreen() {
   const [devices, setDevices] = useState([])
