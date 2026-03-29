@@ -171,7 +171,8 @@ const connectedClients = {
 }
 
 let lastTrackId = null
-let nextUserNotified = false
+let notifiedAt60 = false
+let notifiedAt35 = false
 
 const pollCurrentTrack = async () => {
   if (!spotifyToken) return
@@ -195,7 +196,8 @@ const pollCurrentTrack = async () => {
       if (track.id !== lastTrackId) {
         lastTrackId = track.id
         currentTrack = track
-        nextUserNotified = false
+        notifiedAt60 = false
+        notifiedAt35 = false
 
         if (connectedClients.queue.length > 0) {
           connectedClients.queue.shift()
@@ -210,16 +212,30 @@ const pollCurrentTrack = async () => {
           is_playing: track.is_playing,
         })
 
-        // Notificar al siguiente cuando quedan 35 segundos
         const timeRemaining = track.duration_ms - track.progress_ms
+
         if (
-          timeRemaining <= 35000 &&
-          timeRemaining > 0 &&
-          !nextUserNotified &&
+          timeRemaining <= 60000 &&
+          !notifiedAt60 &&
           connectedClients.queue.length > 0 &&
           track.is_playing
         ) {
-          nextUserNotified = true
+          notifiedAt60 = true
+          const nextUser = connectedClients.queue[0]
+          console.log(`Show next up en TV — quedan ${Math.round(timeRemaining / 1000)}s`)
+          io.emit('show_next_up', {
+            name: nextUser.name,
+            track: nextUser.track,
+          })
+        }
+
+        if (
+          timeRemaining <= 35000 &&
+          !notifiedAt35 &&
+          connectedClients.queue.length > 0 &&
+          track.is_playing
+        ) {
+          notifiedAt35 = true
           const nextUser = connectedClients.queue[0]
           const userSocket = connectedClients.users.find(u => u.name === nextUser.name)
           if (userSocket) {

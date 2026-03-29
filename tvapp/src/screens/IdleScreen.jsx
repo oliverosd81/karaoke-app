@@ -5,6 +5,7 @@ import { COLORS, FONTS } from '../utils/constants'
 import { getDevices, playTrack } from '../services/spotify'
 import { getSocket } from '../services/socket'
 import ApplauseOverlay from '../components/ApplauseOverlay'
+import NextUpBanner from '../components/NextUpBanner'
 
 const WEB_URL = 'http://192.168.0.23:5173'
 
@@ -96,6 +97,7 @@ export default function IdleScreen() {
         <Text style={styles.qrLabel}>{WEB_URL}</Text>
       </View>
       <ApplauseOverlay />
+      <NextUpBanner />
     </View>
   )
 }

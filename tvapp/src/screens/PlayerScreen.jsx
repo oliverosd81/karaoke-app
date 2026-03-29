@@ -4,6 +4,7 @@ import { COLORS, FONTS } from '../utils/constants'
 import { getSocket } from '../services/socket'
 import { getLyrics } from '../services/lyrics'
 import ApplauseOverlay from '../components/ApplauseOverlay'
+import NextUpBanner from '../components/NextUpBanner'
 
 const LYRICS_OFFSET = 800 // adelantar 800ms
 
@@ -141,6 +142,7 @@ export default function PlayerScreen() {
         )}
       </View>
       <ApplauseOverlay />
+      <NextUpBanner />
     </View>
   )
 }
