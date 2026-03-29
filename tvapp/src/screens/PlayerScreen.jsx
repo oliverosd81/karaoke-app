@@ -1,65 +1,71 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, Text, StyleSheet, Image, ScrollView } from 'react-native'
+import { View, Text, StyleSheet, Image, FlatList } from 'react-native'
 import { COLORS, FONTS } from '../utils/constants'
 import { getSocket } from '../services/socket'
 import { getLyrics } from '../services/lyrics'
+
+const LYRICS_OFFSET = 800 // adelantar 800ms
 
 export default function PlayerScreen() {
   const [track, setTrack] = useState(null)
   const [lyrics, setLyrics] = useState([])
   const [currentLine, setCurrentLine] = useState(0)
   const [progress, setProgress] = useState(0)
-  const scrollRef = useRef(null)
+  const flatListRef = useRef(null)
   const lyricsRef = useRef([])
   const progressRef = useRef(0)
 
   useEffect(() => {
-  const socket = getSocket()
-  if (!socket) return
+    const socket = getSocket()
+    if (!socket) return
 
-  socket.on('track_update', async (newTrack) => {
-    setTrack(newTrack)
-    setProgress(newTrack.progress_ms)
-    progressRef.current = newTrack.progress_ms
-    const fetchedLyrics = await getLyrics(
-      newTrack.name,
-      newTrack.artist,
-      newTrack.album,
-      newTrack.duration_ms
-    )
-    lyricsRef.current = fetchedLyrics || []
-    setLyrics(fetchedLyrics || [])
-    setCurrentLine(0)
-  })
+    socket.on('track_update', async (newTrack) => {
+      setTrack(newTrack)
+      setProgress(newTrack.progress_ms)
+      progressRef.current = newTrack.progress_ms
+      const fetchedLyrics = await getLyrics(
+        newTrack.name,
+        newTrack.artist,
+        newTrack.album,
+        newTrack.duration_ms
+      )
+      lyricsRef.current = fetchedLyrics || []
+      setLyrics(fetchedLyrics || [])
+      setCurrentLine(0)
+    })
 
-  socket.on('progress_update', ({ progress_ms }) => {
-    setProgress(progress_ms)
-    progressRef.current = progress_ms
-    updateCurrentLine(progress_ms)
-  })
+    socket.on('progress_update', ({ progress_ms }) => {
+      setProgress(progress_ms)
+      progressRef.current = progress_ms
+      updateCurrentLine(progress_ms)
+    })
 
-  // Pequeño delay para asegurar que el listener está registrado
-  const timer = setTimeout(() => {
-    socket.emit('request_current_track')
-  }, 300)
+    const timer = setTimeout(() => {
+      socket.emit('request_current_track')
+    }, 300)
 
-  return () => {
-    clearTimeout(timer)
-    socket.off('track_update')
-    socket.off('progress_update')
-  }
-}, [])
+    return () => {
+      clearTimeout(timer)
+      socket.off('track_update')
+      socket.off('progress_update')
+    }
+  }, [])
 
   const updateCurrentLine = (progress_ms) => {
     const lines = lyricsRef.current
     if (!lines.length) return
+    const adjustedProgress = progress_ms + LYRICS_OFFSET
     let idx = 0
     for (let i = 0; i < lines.length; i++) {
-      if (lines[i].time <= progress_ms) idx = i
+      if (lines[i].time <= adjustedProgress) idx = i
       else break
     }
     setCurrentLine(idx)
-    scrollRef.current?.scrollTo({ y: idx * 56, animated: true })
+    flatListRef.current?.scrollToIndex({
+      index: idx,
+      animated: true,
+      viewPosition: 0.5,
+    })
   }
 
   const formatTime = (ms) => {
@@ -67,6 +73,19 @@ export default function PlayerScreen() {
     const m = Math.floor(s / 60)
     return `${m}:${String(s % 60).padStart(2, '0')}`
   }
+
+  const renderLyricLine = ({ item, index }) => (
+    <Text
+      style={[
+        styles.lyricLine,
+        index === currentLine && styles.lyricActive,
+        index === currentLine - 1 && styles.lyricPrev,
+        index === currentLine + 1 && styles.lyricNext,
+      ]}
+    >
+      {item.text}
+    </Text>
+  )
 
   if (!track) {
     return (
@@ -97,26 +116,23 @@ export default function PlayerScreen() {
 
       <View style={styles.lyricsContainer}>
         {lyrics.length > 0 ? (
-          <ScrollView
-            ref={scrollRef}
-            style={styles.scroll}
+          <FlatList
+            ref={flatListRef}
+            data={lyrics}
+            keyExtractor={(_, i) => String(i)}
+            renderItem={renderLyricLine}
             scrollEnabled={false}
             showsVerticalScrollIndicator={false}
-          >
-            {lyrics.map((line, i) => (
-              <Text
-                key={i}
-                style={[
-                  styles.lyricLine,
-                  i === currentLine && styles.lyricActive,
-                  i === currentLine - 1 && styles.lyricPrev,
-                  i === currentLine + 1 && styles.lyricNext,
-                ]}
-              >
-                {line.text}
-              </Text>
-            ))}
-          </ScrollView>
+            onScrollToIndexFailed={(info) => {
+              setTimeout(() => {
+                flatListRef.current?.scrollToIndex({
+                  index: info.index,
+                  animated: true,
+                  viewPosition: 0.5,
+                })
+              }, 200)
+            }}
+          />
         ) : (
           <View style={styles.noLyrics}>
             <Text style={styles.noLyricsText}>No hay letra disponible</Text>
@@ -187,11 +203,9 @@ const styles = StyleSheet.create({
   },
   lyricsContainer: {
     flex: 1,
-    padding: 48,
+    paddingVertical: 48,
+    paddingHorizontal: 48,
     justifyContent: 'center',
-  },
-  scroll: {
-    flex: 1,
   },
   lyricLine: {
     fontSize: 28,
@@ -200,7 +214,6 @@ const styles = StyleSheet.create({
     minHeight: 56,
     lineHeight: 40,
     marginBottom: 12,
-    flexWrap: 'wrap',
     paddingHorizontal: 16,
   },
   lyricActive: {
