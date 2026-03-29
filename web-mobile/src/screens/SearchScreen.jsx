@@ -5,28 +5,29 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
   const [added, setAdded] = useState(null)
+  const [applauding, setApplauding] = useState(false)
 
   const handleSearch = async (e) => {
-  e.preventDefault()
-  if (!query.trim()) return
-  setLoading(true)
-  try {
-    const res = await fetch(
-      `${backendUrl}/spotify/search?q=${encodeURIComponent(query)}`,
-      {
-        headers: spotifyToken
-          ? { Authorization: `Bearer ${spotifyToken}` }
-          : {}
-      }
-    )
-    const data = await res.json()
-    setResults(data.tracks?.items || [])
-  } catch (err) {
-    console.log('Error búsqueda:', err)
-  } finally {
-    setLoading(false)
+    e.preventDefault()
+    if (!query.trim()) return
+    setLoading(true)
+    try {
+      const res = await fetch(
+        `${backendUrl}/spotify/search?q=${encodeURIComponent(query)}`,
+        {
+          headers: spotifyToken
+            ? { Authorization: `Bearer ${spotifyToken}` }
+            : {}
+        }
+      )
+      const data = await res.json()
+      setResults(data.tracks?.items || [])
+    } catch (err) {
+      console.log('Error búsqueda:', err)
+    } finally {
+      setLoading(false)
+    }
   }
-}
 
   const handleAddToQueue = (track) => {
     socket.emit('add_to_queue', {
@@ -44,11 +45,31 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
     setTimeout(() => setAdded(null), 3000)
   }
 
+  const handleApplause = () => {
+    socket.emit('applause', { name: userName })
+    setApplauding(true)
+    setTimeout(() => setApplauding(false), 600)
+  }
+
   return (
     <div style={styles.container}>
       <div style={styles.header}>
-        <h2 style={styles.title}>Hola, {userName} 👋</h2>
-        <p style={styles.subtitle}>Busca una canción para cantar</p>
+        <div style={styles.headerTop}>
+          <div>
+            <h2 style={styles.title}>Hola, {userName} 👋</h2>
+            <p style={styles.subtitle}>Busca una canción para cantar</p>
+          </div>
+          <button
+            style={{
+              ...styles.applauseButton,
+              transform: applauding ? 'scale(1.3)' : 'scale(1)',
+              transition: 'transform 0.15s ease',
+            }}
+            onClick={handleApplause}
+          >
+            👏
+          </button>
+        </div>
       </div>
       <form onSubmit={handleSearch} style={styles.form}>
         <input
@@ -106,6 +127,11 @@ const styles = {
     flexShrink: 0,
     paddingTop: '8px',
   },
+  headerTop: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   title: {
     color: '#ffffff',
     fontSize: '1.3rem',
@@ -115,6 +141,19 @@ const styles = {
     color: '#b3b3b3',
     fontSize: '0.85rem',
     margin: 0,
+  },
+  applauseButton: {
+    fontSize: '2.5rem',
+    background: 'none',
+    border: 'none',
+    cursor: 'pointer',
+    padding: '8px',
+    borderRadius: '50%',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    userSelect: 'none',
+    WebkitUserSelect: 'none',
   },
   form: {
     display: 'flex',

@@ -209,6 +209,10 @@ setInterval(pollCurrentTrack, 1000)
 io.on('connection', (socket) => {
   console.log('Cliente conectado:', socket.id)
 
+  socket.on('applause', ({ name }) => {
+    io.emit('applause_received', { name })
+  })
+
   socket.on('register', ({ role, name }) => {
     if (role === 'tv') {
       connectedClients.tv = socket.id

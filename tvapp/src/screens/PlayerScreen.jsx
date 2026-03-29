@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Image, FlatList } from 'react-native'
 import { COLORS, FONTS } from '../utils/constants'
 import { getSocket } from '../services/socket'
 import { getLyrics } from '../services/lyrics'
+import ApplauseOverlay from '../components/ApplauseOverlay'
 
 const LYRICS_OFFSET = 800 // adelantar 800ms
 
@@ -139,6 +140,7 @@ export default function PlayerScreen() {
           </View>
         )}
       </View>
+      <ApplauseOverlay />
     </View>
   )
 }
@@ -148,6 +150,7 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.background,
     flexDirection: 'row',
+    position: 'relative',
   },
   empty: {
     flex: 1,
