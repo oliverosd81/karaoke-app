@@ -1,43 +1,52 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, Text, StyleSheet, Animated } from 'react-native'
+import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native'
 import { getSocket } from '../services/socket'
 
-const ApplauseEmoji = ({ id, onDone }) => {
-  const translateY = useRef(new Animated.Value(0)).current
-  const translateX = useRef(new Animated.Value(0)).current
-  const opacity = useRef(new Animated.Value(1)).current
-  const scale = useRef(new Animated.Value(0.5)).current
+const { width: SCREEN_WIDTH } = Dimensions.get('window')
 
-  const randomX = (Math.random() - 0.5) * 300
+const CELEBRATION_EMOJIS = ['🎉', '🎊', '🥳', '🙌', '⭐', '🔥', '💥', '🎶', '🎤', '🏆']
+
+const getRandomEmojis = () => {
+  const shuffled = [...CELEBRATION_EMOJIS].sort(() => Math.random() - 0.5)
+  return shuffled.slice(0, 3)
+}
+
+const POSITIONS = [
+  SCREEN_WIDTH * 0.15,
+  SCREEN_WIDTH * 0.5 - 40,
+  SCREEN_WIDTH * 0.85 - 80,
+]
+
+const CelebrationEmoji = ({ emoji, positionX, delay, onDone, id }) => {
+  const scale = useRef(new Animated.Value(0)).current
+  const opacity = useRef(new Animated.Value(0)).current
 
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: -400,
-        duration: 2000,
-        useNativeDriver: true,
-      }),
-      Animated.timing(translateX, {
-        toValue: randomX,
-        duration: 2000,
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
+    Animated.sequence([
+      Animated.delay(delay),
+      Animated.parallel([
         Animated.spring(scale, {
-          toValue: 1.2,
+          toValue: 1,
+          friction: 4,
+          tension: 80,
           useNativeDriver: true,
         }),
-        Animated.timing(scale, {
+        Animated.timing(opacity, {
           toValue: 1,
-          duration: 200,
+          duration: 150,
           useNativeDriver: true,
         }),
       ]),
-      Animated.sequence([
-        Animated.delay(1000),
+      Animated.delay(800),
+      Animated.parallel([
+        Animated.timing(scale, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: true,
+        }),
         Animated.timing(opacity, {
           toValue: 0,
-          duration: 1000,
+          duration: 300,
           useNativeDriver: true,
         }),
       ]),
@@ -47,13 +56,81 @@ const ApplauseEmoji = ({ id, onDone }) => {
   return (
     <Animated.View
       style={[
+        styles.celebrationEmoji,
+        {
+          left: positionX,
+          transform: [{ scale }],
+          opacity,
+        },
+      ]}
+    >
+      <Text style={styles.celebrationText}>{emoji}</Text>
+    </Animated.View>
+  )
+}
+
+const ApplauseEmoji = ({ id, startX, onDone }) => {
+  const translateY = useRef(new Animated.Value(0)).current
+  const translateX = useRef(new Animated.Value(0)).current
+  const opacity = useRef(new Animated.Value(1)).current
+  const scale = useRef(new Animated.Value(0.5)).current
+  const duration = 2000 + Math.random() * 600
+
+  useEffect(() => {
+    const wobble = Animated.loop(
+      Animated.sequence([
+        Animated.timing(translateX, {
+          toValue: 16,
+          duration: 380,
+          useNativeDriver: true,
+        }),
+        Animated.timing(translateX, {
+          toValue: -16,
+          duration: 380,
+          useNativeDriver: true,
+        }),
+      ])
+    )
+    wobble.start()
+
+    Animated.parallel([
+      Animated.timing(translateY, {
+        toValue: -520,
+        duration,
+        useNativeDriver: true,
+      }),
+      Animated.sequence([
+        Animated.spring(scale, {
+          toValue: 1.3,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scale, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }),
+      ]),
+      Animated.sequence([
+        Animated.delay(duration * 0.55),
+        Animated.timing(opacity, {
+          toValue: 0,
+          duration: duration * 0.45,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start(() => {
+      wobble.stop()
+      onDone(id)
+    })
+  }, [])
+
+  return (
+    <Animated.View
+      style={[
         styles.emoji,
         {
-          transform: [
-            { translateY },
-            { translateX },
-            { scale },
-          ],
+          left: startX,
+          transform: [{ translateY }, { translateX }, { scale }],
           opacity,
         },
       ]}
@@ -65,21 +142,50 @@ const ApplauseEmoji = ({ id, onDone }) => {
 
 export default function ApplauseOverlay() {
   const [emojis, setEmojis] = useState([])
+  const [celebrations, setCelebrations] = useState([])
+  const userApplauseCount = useRef({})
+  const userApplauseTimer = useRef({})
 
   useEffect(() => {
     const socket = getSocket()
     if (!socket) return
 
     socket.on('applause_received', ({ name }) => {
-      const id = Date.now() + Math.random()
-      setEmojis(prev => [...prev, { id, name }])
+      userApplauseCount.current[name] = (userApplauseCount.current[name] || 0) + 1
+
+      if (userApplauseTimer.current[name]) {
+        clearTimeout(userApplauseTimer.current[name])
+      }
+      userApplauseTimer.current[name] = setTimeout(() => {
+        userApplauseCount.current[name] = 0
+      }, 2000)
+
+      if (userApplauseCount.current[name] >= 5) {
+        userApplauseCount.current[name] = 0
+        const emojisToShow = getRandomEmojis()
+        const newCelebrations = emojisToShow.map((emoji, i) => ({
+          id: Date.now() + i + Math.random(),
+          emoji,
+          positionX: POSITIONS[i],
+          delay: i * 120,
+        }))
+        setCelebrations(prev => [...prev, ...newCelebrations])
+      } else {
+        const id = Date.now() + Math.random()
+        const startX = 40 + Math.random() * (SCREEN_WIDTH - 100)
+        setEmojis(prev => [...prev, { id, startX }])
+      }
     })
 
     return () => socket.off('applause_received')
   }, [])
 
-  const handleDone = (id) => {
+  const handleEmojiDone = (id) => {
     setEmojis(prev => prev.filter(e => e.id !== id))
+  }
+
+  const handleCelebrationDone = (id) => {
+    setCelebrations(prev => prev.filter(c => c.id !== id))
   }
 
   return (
@@ -88,7 +194,18 @@ export default function ApplauseOverlay() {
         <ApplauseEmoji
           key={emoji.id}
           id={emoji.id}
-          onDone={handleDone}
+          startX={emoji.startX}
+          onDone={handleEmojiDone}
+        />
+      ))}
+      {celebrations.map(c => (
+        <CelebrationEmoji
+          key={c.id}
+          id={c.id}
+          emoji={c.emoji}
+          positionX={c.positionX}
+          delay={c.delay}
+          onDone={handleCelebrationDone}
         />
       ))}
     </View>
@@ -98,17 +215,24 @@ export default function ApplauseOverlay() {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: 80,
+    top: 0,
     left: 0,
     right: 0,
-    alignItems: 'center',
+    bottom: 0,
     zIndex: 999,
   },
   emoji: {
     position: 'absolute',
-    bottom: 0,
+    bottom: 60,
   },
   emojiText: {
     fontSize: 48,
+  },
+  celebrationEmoji: {
+    position: 'absolute',
+    top: SCREEN_WIDTH * 0.15,
+  },
+  celebrationText: {
+    fontSize: 120,
   },
 })
