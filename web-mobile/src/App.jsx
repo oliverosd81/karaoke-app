@@ -14,6 +14,7 @@ export default function App() {
   const [isNext, setIsNext] = useState(false)
   const [nextTrack, setNextTrack] = useState(null)
   const [queueError, setQueueError] = useState(null)
+  const [countdown, setCountdown] = useState(null)
 
   useEffect(() => {
     socket = io(BACKEND_URL, { transports: ['websocket'] })
@@ -23,6 +24,10 @@ export default function App() {
     socket.on('you_are_next', ({ track }) => {
       setIsNext(true)
       setNextTrack(track)
+    })
+    socket.on('countdown_personal', ({ count }) => {
+      setCountdown(count)
+      setTimeout(() => setCountdown(null), 1000)
     })
     socket.on('queue_limit_reached', ({ message }) => {
       setQueueError(message)
@@ -50,6 +55,7 @@ export default function App() {
       nextTrack={nextTrack}
       onNextDismiss={() => setIsNext(false)}
       queueError={queueError}
+      countdown={countdown}
     />
   )
 }

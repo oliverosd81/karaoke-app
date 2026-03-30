@@ -7,6 +7,7 @@ import { getSocket } from '../services/socket'
 import ApplauseOverlay from '../components/ApplauseOverlay'
 import NextUpBanner from '../components/NextUpBanner'
 import NeonBackground from '../components/NeonBackground'
+import CountdownOverlay from '../components/CountdownOverlay'
 
 const WEB_URL = 'http://192.168.0.23:5173'
 
@@ -78,13 +79,14 @@ export default function IdleScreen() {
     }
   }, [])
 
-  const handlePlay = async (track) => {
-    try {
-      await playTrack(track.uri, activeDeviceId)
-    } catch (err) {
-      console.log('Error play:', err.message)
-    }
+  const handlePlay = async (track, userName) => {
+  try {
+    const socket = getSocket()
+    socket.emit('play_with_countdown', { track, userName })
+  } catch (err) {
+    console.log('Error play:', err.message)
   }
+}
 
   const titleShadowOpacity = titleGlow.interpolate({
     inputRange: [0, 1],
@@ -114,7 +116,7 @@ export default function IdleScreen() {
       </View>
       <TouchableOpacity
         style={styles.playButton}
-        onPress={() => handlePlay(item.track)}
+        onPress={() => handlePlay(item.track, item.name)}
       >
         <Text style={styles.playButtonText}>▶</Text>
       </TouchableOpacity>
@@ -181,6 +183,7 @@ export default function IdleScreen() {
         </View>
         <ApplauseOverlay />
         <NextUpBanner />
+        <CountdownOverlay />
       </View>
     </NeonBackground>
   )

@@ -6,6 +6,7 @@ import { getLyrics } from '../services/lyrics'
 import ApplauseOverlay from '../components/ApplauseOverlay'
 import NextUpBanner from '../components/NextUpBanner'
 import NeonBackground from '../components/NeonBackground'
+import CountdownOverlay from '../components/CountdownOverlay'
 
 const LYRICS_OFFSET = 800 // adelantar 800ms
 
@@ -224,6 +225,7 @@ export default function PlayerScreen() {
         </View>
         <ApplauseOverlay />
         <NextUpBanner />
+        <CountdownOverlay />
       </View>
     </NeonBackground>
   )

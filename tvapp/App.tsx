@@ -20,16 +20,14 @@ const Stack = createNativeStackNavigator<RootStackParamList>()
 export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [checking, setChecking] = useState(true)
+  const [navReady, setNavReady] = useState(false)
   const navigationRef = useRef<NavigationContainerRef<RootStackParamList>>(null)
 
   useEffect(() => {
     const init = async () => {
       const socket = connectSocket()
       await checkAuth()
-
-      socket.on('track_update', (_track: unknown) => {
-        navigationRef.current?.navigate('Player')
-      })
+      return () => socket?.disconnect()
     }
     init()
 
@@ -42,6 +40,17 @@ export default function App() {
       disconnectSocket()
     }
   }, [])
+
+  useEffect(() => {
+    if (!navReady) return
+    const socket = connectSocket()
+    socket.on('track_update', (_track: unknown) => {
+      navigationRef.current?.navigate('Player')
+    })
+    return () => {
+      socket.off('track_update')
+    }
+  }, [navReady])
 
   const checkAuth = async () => {
     const token = await getAccessToken()
@@ -68,7 +77,10 @@ export default function App() {
   }
 
   return (
-    <NavigationContainer ref={navigationRef}>
+    <NavigationContainer
+      ref={navigationRef}
+      onReady={() => setNavReady(true)}
+    >
       <Stack.Navigator
         initialRouteName="Idle"
         screenOptions={{ headerShown: false }}

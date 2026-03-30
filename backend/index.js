@@ -254,6 +254,18 @@ const pollCurrentTrack = async () => {
 
 setInterval(pollCurrentTrack, 1000)
 
+const startCountdown = (targetSocketId) => {
+  let count = 3
+  const interval = setInterval(() => {
+    io.emit('countdown', { count })
+    if (targetSocketId) {
+      io.to(targetSocketId).emit('countdown_personal', { count })
+    }
+    count--
+    if (count < 0) clearInterval(interval)
+  }, 1000)
+}
+
 io.on('connection', (socket) => {
   console.log('Cliente conectado:', socket.id)
 
@@ -297,6 +309,23 @@ io.on('connection', (socket) => {
     if (currentTrack) {
       socket.emit('track_update', currentTrack)
     }
+  })
+
+  socket.on('play_with_countdown', ({ track, userName }) => {
+    const userSocket = connectedClients.users.find(u => u.name === userName)
+    startCountdown(userSocket?.socketId)
+    
+    setTimeout(async () => {
+      try {
+        const response = await axios.put(
+          `https://api.spotify.com/v1/me/player/play`,
+          { uris: [track.uri] },
+          { headers: { Authorization: `Bearer ${spotifyToken}` } }
+        )
+      } catch (err) {
+        console.log('Error play:', err.message)
+      }
+    }, 4000)
   })
 
   socket.on('disconnect', () => {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-export default function SearchScreen({ userName, socket, backendUrl, spotifyToken, isNext, nextTrack, onNextDismiss, queueError }) {
+export default function SearchScreen({ userName, socket, backendUrl, spotifyToken, isNext, nextTrack, onNextDismiss, queueError, countdown }) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
@@ -53,6 +53,11 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
 
   return (
     <div style={styles.container}>
+      {countdown && countdown > 0 && (
+        <div style={styles.countdownOverlay}>
+          <span style={styles.countdownNumber}>{countdown}</span>
+        </div>
+      )}
       {isNext && (
         <div style={styles.nextBanner}>
           <div style={styles.nextBannerContent}>
@@ -318,5 +323,23 @@ const styles = {
     fontSize: '0.9rem',
     margin: 0,
     fontWeight: 'bold',
+  },
+  countdownOverlay: {
+    position: 'fixed',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2000,
+  },
+  countdownNumber: {
+    fontSize: '12rem',
+    fontWeight: 'bold',
+    color: '#ff2d55',
+    textShadow: '0 0 40px #ff2d55',
   },
 }
