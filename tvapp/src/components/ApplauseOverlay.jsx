@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native'
+import { COLORS } from '../utils/constants'
 import { getSocket } from '../services/socket'
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window')
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
 const CELEBRATION_EMOJIS = ['🎉', '🎊', '🥳', '🙌', '⭐', '🔥', '💥', '🎶', '🎤', '🏆']
 
@@ -16,6 +17,61 @@ const POSITIONS = [
   SCREEN_WIDTH * 0.5 - 40,
   SCREEN_WIDTH * 0.85 - 80,
 ]
+
+const Sparkle = ({ id, startX, startY, color, onDone }) => {
+  const progress = useRef(new Animated.Value(0)).current
+  const duration = 1500 + Math.random() * 1000
+  const endX = (Math.random() - 0.5) * 200
+  const endY = -100 - Math.random() * 200
+
+  useEffect(() => {
+    Animated.timing(progress, {
+      toValue: 1,
+      duration,
+      useNativeDriver: true,
+    }).start(() => onDone(id))
+  }, [])
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, endY],
+  })
+
+  const translateX = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, endX],
+  })
+
+  const scale = progress.interpolate({
+    inputRange: [0, 0.2, 0.7, 1],
+    outputRange: [0, 1, 1, 0],
+  })
+
+  const opacity = progress.interpolate({
+    inputRange: [0, 0.1, 0.6, 1],
+    outputRange: [0, 1, 1, 0],
+  })
+
+  const rotate = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '360deg'],
+  })
+
+  return (
+    <Animated.View
+      style={[
+        styles.sparkle,
+        {
+          left: startX,
+          top: startY,
+          backgroundColor: color,
+          transform: [{ translateY }, { translateX }, { scale }, { rotate }],
+          opacity,
+        },
+      ]}
+    />
+  )
+}
 
 const CelebrationEmoji = ({ emoji, positionX, delay, onDone, id }) => {
   const scale = useRef(new Animated.Value(0)).current
@@ -70,59 +126,36 @@ const CelebrationEmoji = ({ emoji, positionX, delay, onDone, id }) => {
 }
 
 const ApplauseEmoji = ({ id, startX, onDone }) => {
-  const translateY = useRef(new Animated.Value(0)).current
-  const translateX = useRef(new Animated.Value(0)).current
-  const opacity = useRef(new Animated.Value(1)).current
-  const scale = useRef(new Animated.Value(0.5)).current
-  const duration = 2000 + Math.random() * 600
+  const progress = useRef(new Animated.Value(0)).current
+  const duration = 2500 + Math.random() * 800
 
   useEffect(() => {
-    const wobble = Animated.loop(
-      Animated.sequence([
-        Animated.timing(translateX, {
-          toValue: 16,
-          duration: 380,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateX, {
-          toValue: -16,
-          duration: 380,
-          useNativeDriver: true,
-        }),
-      ])
-    )
-    wobble.start()
-
-    Animated.parallel([
-      Animated.timing(translateY, {
-        toValue: -520,
-        duration,
-        useNativeDriver: true,
-      }),
-      Animated.sequence([
-        Animated.spring(scale, {
-          toValue: 1.3,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scale, {
-          toValue: 1,
-          duration: 200,
-          useNativeDriver: true,
-        }),
-      ]),
-      Animated.sequence([
-        Animated.delay(duration * 0.55),
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: duration * 0.45,
-          useNativeDriver: true,
-        }),
-      ]),
-    ]).start(() => {
-      wobble.stop()
-      onDone(id)
-    })
+    Animated.timing(progress, {
+      toValue: 1,
+      duration,
+      useNativeDriver: true,
+    }).start(() => onDone(id))
   }, [])
+
+  const translateY = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, -SCREEN_HEIGHT * 0.7],
+  })
+
+  const translateX = progress.interpolate({
+    inputRange: [0, 0.25, 0.5, 0.75, 1],
+    outputRange: [0, 20, 0, -20, 0],
+  })
+
+  const opacity = progress.interpolate({
+    inputRange: [0, 0.05, 0.5, 1],
+    outputRange: [0, 1, 1, 0],
+  })
+
+  const scale = progress.interpolate({
+    inputRange: [0, 0.08, 0.15, 1],
+    outputRange: [0.5, 1.4, 1, 1],
+  })
 
   return (
     <Animated.View
@@ -143,6 +176,7 @@ const ApplauseEmoji = ({ id, startX, onDone }) => {
 export default function ApplauseOverlay() {
   const [emojis, setEmojis] = useState([])
   const [celebrations, setCelebrations] = useState([])
+  const [sparkles, setSparkles] = useState([])
   const userApplauseCount = useRef({})
   const userApplauseTimer = useRef({})
 
@@ -159,6 +193,16 @@ export default function ApplauseOverlay() {
       userApplauseTimer.current[name] = setTimeout(() => {
         userApplauseCount.current[name] = 0
       }, 2000)
+
+      const sparkleCount = 3 + Math.floor(Math.random() * 4)
+      for (let i = 0; i < sparkleCount; i++) {
+        const sparkleId = Date.now() + Math.random()
+        const startX = 50 + Math.random() * (SCREEN_WIDTH - 100)
+        const startY = SCREEN_HEIGHT - 100
+        const colors = [COLORS.primary, COLORS.accent, COLORS.accentLight, '#FFE66D', '#FF6B6B']
+        const color = colors[Math.floor(Math.random() * colors.length)]
+        setSparkles(prev => [...prev, { id: sparkleId, startX, startY, color }])
+      }
 
       if (userApplauseCount.current[name] >= 5) {
         userApplauseCount.current[name] = 0
@@ -180,16 +224,22 @@ export default function ApplauseOverlay() {
     return () => socket.off('applause_received')
   }, [])
 
-  const handleEmojiDone = (id) => {
-    setEmojis(prev => prev.filter(e => e.id !== id))
-  }
-
-  const handleCelebrationDone = (id) => {
-    setCelebrations(prev => prev.filter(c => c.id !== id))
-  }
+  const handleEmojiDone = (id) => setEmojis(prev => prev.filter(e => e.id !== id))
+  const handleCelebrationDone = (id) => setCelebrations(prev => prev.filter(c => c.id !== id))
+  const handleSparkleDone = (id) => setSparkles(prev => prev.filter(s => s.id !== id))
 
   return (
     <View style={styles.container} pointerEvents="none">
+      {sparkles.map(sparkle => (
+        <Sparkle
+          key={sparkle.id}
+          id={sparkle.id}
+          startX={sparkle.startX}
+          startY={sparkle.startY}
+          color={sparkle.color}
+          onDone={handleSparkleDone}
+        />
+      ))}
       {emojis.map(emoji => (
         <ApplauseEmoji
           key={emoji.id}
@@ -226,13 +276,19 @@ const styles = StyleSheet.create({
     bottom: 60,
   },
   emojiText: {
-    fontSize: 48,
+    fontSize: 56,
   },
   celebrationEmoji: {
     position: 'absolute',
     top: SCREEN_WIDTH * 0.15,
   },
   celebrationText: {
-    fontSize: 120,
+    fontSize: 140,
+  },
+  sparkle: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    borderRadius: 6,
   },
 })

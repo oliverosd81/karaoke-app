@@ -7,14 +7,52 @@ export default function NextUpBanner() {
   const [nextItem, setNextItem] = useState(null)
   const slideY = useRef(new Animated.Value(100)).current
   const opacity = useRef(new Animated.Value(0)).current
+  const glowPulse = useRef(new Animated.Value(0)).current
+  const borderGlow = useRef(new Animated.Value(0)).current
+
+  useEffect(() => {
+    const glowAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glowPulse, {
+          toValue: 1,
+          duration: 600,
+          useNativeDriver: false,
+        }),
+        Animated.timing(glowPulse, {
+          toValue: 0,
+          duration: 600,
+          useNativeDriver: false,
+        }),
+      ])
+    )
+
+    const borderAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(borderGlow, {
+          toValue: 1,
+          duration: 800,
+          useNativeDriver: false,
+        }),
+        Animated.timing(borderGlow, {
+          toValue: 0,
+          duration: 800,
+          useNativeDriver: false,
+        }),
+      ])
+    )
+
+    glowAnimation.start()
+    borderAnimation.start()
+
+    return () => {
+      glowAnimation.stop()
+      borderAnimation.stop()
+    }
+  }, [])
 
   useEffect(() => {
     const socket = getSocket()
     if (!socket) return
-
-    socket.on('progress_update', ({ progress_ms, is_playing }) => {
-      // Este evento lo manejamos desde el backend
-    })
 
     socket.on('show_next_up', ({ name, track }) => {
       setNextItem({ name, track })
@@ -51,27 +89,53 @@ export default function NextUpBanner() {
     return () => {
       socket.off('show_next_up')
       socket.off('track_update')
-      socket.off('progress_update')
     }
   }, [])
 
   if (!nextItem) return null
 
+  const shadowOpacity = glowPulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.4, 0.9],
+  })
+
+  const borderOpacity = borderGlow.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.5, 1],
+  })
+
   return (
     <Animated.View
       style={[
         styles.container,
-        { transform: [{ translateY: slideY }], opacity }
+        {
+          transform: [{ translateY: slideY }],
+          opacity,
+        },
       ]}
     >
-      <Text style={styles.label}>A continuación</Text>
+      <Animated.View
+        style={[
+          styles.glowBackground,
+          { opacity: shadowOpacity },
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.neonBorder,
+          { opacity: borderOpacity },
+        ]}
+      />
       <View style={styles.content}>
-        <Text style={styles.micro}>🎤</Text>
-        <View style={styles.info}>
-          <Text style={styles.trackName} numberOfLines={1}>
-            {nextItem.track.name}
-          </Text>
-          <Text style={styles.userName}>👤 {nextItem.name}</Text>
+        <Text style={styles.label}>A continuación</Text>
+        <View style={styles.infoRow}>
+          <Text style={styles.micro}>🎤</Text>
+          <View style={styles.info}>
+            <Text style={styles.trackName} numberOfLines={1}>
+              {nextItem.track.name}
+            </Text>
+            <Text style={styles.userName}>👤 {nextItem.name}</Text>
+          </View>
         </View>
       </View>
     </Animated.View>
@@ -83,30 +147,60 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: 32,
     left: 32,
-    backgroundColor: COLORS.surface,
-    borderRadius: 16,
-    padding: 16,
-    minWidth: 280,
-    maxWidth: 360,
-    borderLeftWidth: 4,
-    borderLeftColor: COLORS.primary,
+    borderRadius: 20,
+    minWidth: 300,
+    maxWidth: 380,
+    overflow: 'hidden',
     zIndex: 100,
+  },
+  glowBackground: {
+    position: 'absolute',
+    top: -10,
+    left: -10,
+    right: -10,
+    bottom: -10,
+    backgroundColor: COLORS.neonCyan,
+    borderRadius: 25,
+    shadowColor: COLORS.neonCyan,
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 20,
+  },
+  neonBorder: {
+    position: 'absolute',
+    top: -2,
+    left: -2,
+    right: -2,
+    bottom: -2,
+    borderWidth: 3,
+    borderColor: COLORS.neonCyan,
+    borderRadius: 22,
+  },
+  content: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 20,
+    position: 'relative',
+    zIndex: 1,
   },
   label: {
     fontSize: 11,
-    color: COLORS.primary,
+    color: COLORS.neonCyan,
     fontWeight: 'bold',
     textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 8,
+    letterSpacing: 2,
+    marginBottom: 10,
+    textShadowColor: COLORS.neonCyan,
+    textShadowRadius: 8,
   },
-  content: {
+  infoRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
   micro: {
-    fontSize: 28,
+    fontSize: 32,
+    textShadowColor: COLORS.neonPink,
+    textShadowRadius: 10,
   },
   info: {
     flex: 1,
@@ -115,10 +209,14 @@ const styles = StyleSheet.create({
     fontSize: FONTS.medium,
     color: COLORS.text,
     fontWeight: 'bold',
+    textShadowColor: COLORS.text,
+    textShadowRadius: 2,
   },
   userName: {
     fontSize: 13,
-    color: COLORS.textSecondary,
-    marginTop: 2,
+    color: COLORS.neonYellow,
+    marginTop: 4,
+    textShadowColor: COLORS.neonYellow,
+    textShadowRadius: 6,
   },
 })

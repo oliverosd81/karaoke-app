@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, Text, StyleSheet, Image, FlatList } from 'react-native'
+import { View, Text, StyleSheet, Image, FlatList, Animated } from 'react-native'
 import { COLORS, FONTS } from '../utils/constants'
 import { getSocket } from '../services/socket'
 import { getLyrics } from '../services/lyrics'
 import ApplauseOverlay from '../components/ApplauseOverlay'
 import NextUpBanner from '../components/NextUpBanner'
+import NeonBackground from '../components/NeonBackground'
 
 const LYRICS_OFFSET = 800 // adelantar 800ms
 
@@ -16,6 +17,49 @@ export default function PlayerScreen() {
   const flatListRef = useRef(null)
   const lyricsRef = useRef([])
   const progressRef = useRef(0)
+
+  const albumGlow = useRef(new Animated.Value(0)).current
+  const progressGlow = useRef(new Animated.Value(0)).current
+
+  useEffect(() => {
+    const albumAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(albumGlow, {
+          toValue: 1,
+          duration: 2000,
+          useNativeDriver: false,
+        }),
+        Animated.timing(albumGlow, {
+          toValue: 0,
+          duration: 2000,
+          useNativeDriver: false,
+        }),
+      ])
+    )
+
+    const progressAnimation = Animated.loop(
+      Animated.sequence([
+        Animated.timing(progressGlow, {
+          toValue: 1,
+          duration: 1500,
+          useNativeDriver: false,
+        }),
+        Animated.timing(progressGlow, {
+          toValue: 0,
+          duration: 1500,
+          useNativeDriver: false,
+        }),
+      ])
+    )
+
+    albumAnimation.start()
+    progressAnimation.start()
+
+    return () => {
+      albumAnimation.stop()
+      progressAnimation.stop()
+    }
+  }, [])
 
   useEffect(() => {
     const socket = getSocket()
@@ -76,131 +120,199 @@ export default function PlayerScreen() {
     return `${m}:${String(s % 60).padStart(2, '0')}`
   }
 
-  const renderLyricLine = ({ item, index }) => (
-    <Text
-      style={[
-        styles.lyricLine,
-        index === currentLine && styles.lyricActive,
-        index === currentLine - 1 && styles.lyricPrev,
-        index === currentLine + 1 && styles.lyricNext,
-      ]}
-    >
-      {item.text}
-    </Text>
-  )
+  const albumShadowOpacity = albumGlow.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.3, 0.8],
+  })
+
+  const progressShadowOpacity = progressGlow.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.4, 1],
+  })
+
+  const renderLyricLine = ({ item, index }) => {
+    const isActive = index === currentLine
+    const isPrev = index === currentLine - 1
+    const isNext = index === currentLine + 1
+
+    return (
+      <Text
+        style={[
+          styles.lyricLine,
+          isActive && styles.lyricActive,
+          isPrev && styles.lyricPrev,
+          isNext && styles.lyricNext,
+        ]}
+      >
+        {item.text}
+      </Text>
+    )
+  }
 
   if (!track) {
     return (
-      <View style={styles.empty}>
-        <Text style={styles.emptyText}>Esperando canción...</Text>
-      </View>
+      <NeonBackground particleIntensity="low">
+        <View style={styles.empty}>
+          <Text style={styles.emptyText}>Esperando canción...</Text>
+          <Text style={styles.emptySubtext}>La letra aparecerá aquí</Text>
+        </View>
+      </NeonBackground>
     )
   }
 
   const progressPercent = track ? (progress / track.duration_ms) * 100 : 0
 
   return (
-    <View style={styles.container}>
-      <View style={styles.sidebar}>
-        {track.image && (
-          <Image source={{ uri: track.image }} style={styles.albumArt} />
-        )}
-        <Text style={styles.trackName} numberOfLines={2}>{track.name}</Text>
-        <Text style={styles.artistName} numberOfLines={1}>{track.artist}</Text>
-        <View style={styles.progressBar}>
-          <View style={[styles.progressFill, { width: `${progressPercent}%` }]} />
-        </View>
-        <View style={styles.timeRow}>
-          <Text style={styles.timeText}>{formatTime(progress)}</Text>
-          <Text style={styles.timeText}>{formatTime(track.duration_ms)}</Text>
-        </View>
-      </View>
+    <NeonBackground particleIntensity="low">
+      <View style={styles.container}>
+        <View style={styles.sidebar}>
+          <Animated.View
+            style={[
+              styles.albumContainer,
+              {
+                shadowOpacity: albumShadowOpacity,
+              },
+            ]}
+          >
+            {track.image && (
+              <Image source={{ uri: track.image }} style={styles.albumArt} />
+            )}
+          </Animated.View>
+          <Text style={styles.trackName} numberOfLines={2}>{track.name}</Text>
+          <Text style={styles.artistName} numberOfLines={1}>{track.artist}</Text>
 
-      <View style={styles.lyricsContainer}>
-        {lyrics.length > 0 ? (
-          <FlatList
-            ref={flatListRef}
-            data={lyrics}
-            keyExtractor={(_, i) => String(i)}
-            renderItem={renderLyricLine}
-            scrollEnabled={false}
-            showsVerticalScrollIndicator={false}
-            onScrollToIndexFailed={(info) => {
-              setTimeout(() => {
-                flatListRef.current?.scrollToIndex({
-                  index: info.index,
-                  animated: true,
-                  viewPosition: 0.5,
-                })
-              }, 200)
-            }}
-          />
-        ) : (
-          <View style={styles.noLyrics}>
-            <Text style={styles.noLyricsText}>No hay letra disponible</Text>
+          <View style={styles.progressContainer}>
+            <View style={styles.progressBar}>
+              <Animated.View
+                style={[
+                  styles.progressFill,
+                  { width: `${progressPercent}%` },
+                ]}
+              />
+            </View>
+            <View style={styles.timeRow}>
+              <Text style={styles.timeText}>{formatTime(progress)}</Text>
+              <Text style={styles.timeText}>{formatTime(track.duration_ms)}</Text>
+            </View>
           </View>
-        )}
+        </View>
+
+        <View style={styles.lyricsContainer}>
+          {lyrics.length > 0 ? (
+            <FlatList
+              ref={flatListRef}
+              data={lyrics}
+              keyExtractor={(_, i) => String(i)}
+              renderItem={renderLyricLine}
+              scrollEnabled={false}
+              showsVerticalScrollIndicator={false}
+              onScrollToIndexFailed={(info) => {
+                setTimeout(() => {
+                  flatListRef.current?.scrollToIndex({
+                    index: info.index,
+                    animated: true,
+                    viewPosition: 0.5,
+                  })
+                }, 200)
+              }}
+            />
+          ) : (
+            <View style={styles.noLyrics}>
+              <Text style={styles.noLyricsText}>No hay letra disponible</Text>
+            </View>
+          )}
+        </View>
+        <ApplauseOverlay />
+        <NextUpBanner />
       </View>
-      <ApplauseOverlay />
-      <NextUpBanner />
-    </View>
+    </NeonBackground>
   )
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
     flexDirection: 'row',
     position: 'relative',
   },
   empty: {
     flex: 1,
-    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: 12,
   },
   emptyText: {
-    fontSize: FONTS.large,
+    fontSize: FONTS.xlarge,
+    color: COLORS.text,
+    fontWeight: 'bold',
+    textShadowColor: COLORS.neonPink,
+    textShadowRadius: 20,
+  },
+  emptySubtext: {
+    fontSize: FONTS.medium,
     color: COLORS.textMuted,
   },
   sidebar: {
-    width: 280,
+    width: 320,
     padding: 32,
-    gap: 12,
+    gap: 16,
     justifyContent: 'center',
-    backgroundColor: COLORS.surface,
+    alignItems: 'center',
+    backgroundColor: 'rgba(18, 18, 26, 0.8)',
+    borderRightWidth: 1,
+    borderRightColor: 'rgba(0, 245, 255, 0.2)',
+  },
+  albumContainer: {
+    shadowColor: COLORS.neonPink,
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 30,
   },
   albumArt: {
-    width: 216,
-    height: 216,
-    borderRadius: 12,
-    marginBottom: 8,
+    width: 220,
+    height: 220,
+    borderRadius: 16,
+    borderWidth: 3,
+    borderColor: COLORS.neonPink,
   },
   trackName: {
     fontSize: FONTS.large,
     color: COLORS.text,
     fontWeight: 'bold',
+    textAlign: 'center',
+    textShadowColor: COLORS.neonCyan,
+    textShadowRadius: 10,
   },
   artistName: {
     fontSize: FONTS.medium,
     color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+  progressContainer: {
+    width: '100%',
+    gap: 8,
+    marginTop: 8,
   },
   progressBar: {
-    height: 4,
+    height: 6,
     backgroundColor: COLORS.surfaceLight,
-    borderRadius: 2,
+    borderRadius: 3,
     overflow: 'hidden',
-    marginTop: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(0, 245, 255, 0.2)',
   },
   progressFill: {
     height: '100%',
-    backgroundColor: COLORS.primary,
-    borderRadius: 2,
+    backgroundColor: COLORS.neonCyan,
+    borderRadius: 3,
+    shadowColor: COLORS.neonCyan,
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 6,
+    shadowOpacity: 0.8,
   },
   timeRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
+    width: '100%',
   },
   timeText: {
     fontSize: 12,
@@ -209,7 +321,7 @@ const styles = StyleSheet.create({
   lyricsContainer: {
     flex: 1,
     paddingVertical: 48,
-    paddingHorizontal: 48,
+    paddingHorizontal: 64,
     justifyContent: 'center',
   },
   lyricLine: {
@@ -218,23 +330,30 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     minHeight: 56,
     lineHeight: 40,
-    marginBottom: 12,
+    marginBottom: 16,
     paddingHorizontal: 16,
+    opacity: 0.5,
   },
   lyricActive: {
-    fontSize: 36,
+    fontSize: 44,
     color: COLORS.text,
     fontWeight: 'bold',
-    minHeight: 56,
-    lineHeight: 44,
+    minHeight: 72,
+    lineHeight: 56,
+    opacity: 1,
+    textShadowColor: COLORS.neonCyan,
+    textShadowRadius: 25,
+    textShadowOffset: { width: 0, height: 0 },
   },
   lyricPrev: {
-    fontSize: 28,
+    fontSize: 32,
     color: COLORS.textSecondary,
+    opacity: 0.7,
   },
   lyricNext: {
-    fontSize: 28,
+    fontSize: 32,
     color: COLORS.textSecondary,
+    opacity: 0.7,
   },
   noLyrics: {
     flex: 1,
