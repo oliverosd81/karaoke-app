@@ -1,3 +1,5 @@
+const path = require('path');
+
 module.exports = {
   root: true,
   extends: '@react-native',
@@ -5,7 +7,7 @@ module.exports = {
     requireConfigFile: false,
     babelOptions: {
       babelrc: true,
-      configFile: './babel.config.js',
+      configFile: path.resolve(__dirname, './babel.config.js'),
     },
   },
 };
