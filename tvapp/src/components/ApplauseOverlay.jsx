@@ -30,28 +30,25 @@ const Sparkle = ({ id, startX, startY, color, onDone }) => {
       duration,
       useNativeDriver: true,
     }).start(() => onDone(id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const translateY = progress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, endY],
   })
-
   const translateX = progress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, endX],
   })
-
   const scale = progress.interpolate({
     inputRange: [0, 0.2, 0.7, 1],
     outputRange: [0, 1, 1, 0],
   })
-
   const opacity = progress.interpolate({
     inputRange: [0, 0.1, 0.6, 1],
     outputRange: [0, 1, 1, 0],
   })
-
   const rotate = progress.interpolate({
     inputRange: [0, 1],
     outputRange: ['0deg', '360deg'],
@@ -107,6 +104,7 @@ const CelebrationEmoji = ({ emoji, positionX, delay, onDone, id }) => {
         }),
       ]),
     ]).start(() => onDone(id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   return (
@@ -135,23 +133,21 @@ const ApplauseEmoji = ({ id, startX, onDone }) => {
       duration,
       useNativeDriver: true,
     }).start(() => onDone(id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const translateY = progress.interpolate({
     inputRange: [0, 1],
     outputRange: [0, -SCREEN_HEIGHT * 0.7],
   })
-
   const translateX = progress.interpolate({
     inputRange: [0, 0.25, 0.5, 0.75, 1],
     outputRange: [0, 20, 0, -20, 0],
   })
-
   const opacity = progress.interpolate({
     inputRange: [0, 0.05, 0.5, 1],
     outputRange: [0, 1, 1, 0],
   })
-
   const scale = progress.interpolate({
     inputRange: [0, 0.08, 0.15, 1],
     outputRange: [0.5, 1.4, 1, 1],
@@ -177,35 +173,15 @@ export default function ApplauseOverlay() {
   const [emojis, setEmojis] = useState([])
   const [celebrations, setCelebrations] = useState([])
   const [sparkles, setSparkles] = useState([])
-  const userApplauseCount = useRef({})
-  const userApplauseTimer = useRef({})
 
   useEffect(() => {
     const socket = getSocket()
     if (!socket) return
 
-    socket.on('applause_received', ({ name }) => {
-      userApplauseCount.current[name] = (userApplauseCount.current[name] || 0) + 1
+    socket.on('clap_burst', ({ count, users }) => {
+      const heavyUser = Object.entries(users).find(([_, c]) => c >= 5)
 
-      if (userApplauseTimer.current[name]) {
-        clearTimeout(userApplauseTimer.current[name])
-      }
-      userApplauseTimer.current[name] = setTimeout(() => {
-        userApplauseCount.current[name] = 0
-      }, 2000)
-
-      const sparkleCount = 3 + Math.floor(Math.random() * 4)
-      for (let i = 0; i < sparkleCount; i++) {
-        const sparkleId = Date.now() + Math.random()
-        const startX = 50 + Math.random() * (SCREEN_WIDTH - 100)
-        const startY = SCREEN_HEIGHT - 100
-        const colors = [COLORS.primary, COLORS.accent, COLORS.accentLight, '#FFE66D', '#FF6B6B']
-        const color = colors[Math.floor(Math.random() * colors.length)]
-        setSparkles(prev => [...prev, { id: sparkleId, startX, startY, color }])
-      }
-
-      if (userApplauseCount.current[name] >= 5) {
-        userApplauseCount.current[name] = 0
+      if (heavyUser) {
         const emojisToShow = getRandomEmojis()
         const newCelebrations = emojisToShow.map((emoji, i) => ({
           id: Date.now() + i + Math.random(),
@@ -214,14 +190,29 @@ export default function ApplauseOverlay() {
           delay: i * 120,
         }))
         setCelebrations(prev => [...prev, ...newCelebrations])
-      } else {
-        const id = Date.now() + Math.random()
-        const startX = 40 + Math.random() * (SCREEN_WIDTH - 100)
-        setEmojis(prev => [...prev, { id, startX }])
       }
+
+      const clapCount = Math.min(count, 8)
+      const newEmojis = Array.from({ length: clapCount }, (_, i) => ({
+        id: Date.now() + i + Math.random(),
+        startX: 40 + Math.random() * (SCREEN_WIDTH - 100),
+      }))
+
+      const sparkleCount = Math.min(count * 2, 6)
+      const colors = [COLORS.primary, COLORS.accent, COLORS.accentLight, '#FFE66D', '#FF6B6B']
+      const newSparkles = Array.from({ length: sparkleCount }, (_, i) => ({
+        id: Date.now() + i + Math.random() + 1000,
+        startX: 50 + Math.random() * (SCREEN_WIDTH - 100),
+        startY: SCREEN_HEIGHT - 100,
+        color: colors[Math.floor(Math.random() * colors.length)],
+      }))
+
+      setEmojis(prev => [...prev, ...newEmojis])
+      setSparkles(prev => [...prev, ...newSparkles])
     })
 
-    return () => socket.off('applause_received')
+    return () => socket.off('clap_burst')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleEmojiDone = (id) => setEmojis(prev => prev.filter(e => e.id !== id))

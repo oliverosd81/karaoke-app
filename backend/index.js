@@ -266,11 +266,32 @@ const startCountdown = (targetSocketId) => {
   }, 1000)
 }
 
+  // Sistema de batching de aplausos
+  let applauseBatch = {}
+  let applauseBatchTimer = null
+
+  const flushApplauseBatch = () => {
+    if (Object.keys(applauseBatch).length === 0) return
+    
+    const totalCount = Object.values(applauseBatch).reduce((a, b) => a + b, 0)
+    io.emit('clap_burst', { 
+      count: totalCount,
+      users: { ...applauseBatch }
+    })
+    
+    applauseBatch = {}
+    applauseBatchTimer = null
+  }
+
 io.on('connection', (socket) => {
   console.log('Cliente conectado:', socket.id)
 
   socket.on('applause', ({ name }) => {
-    io.emit('applause_received', { name })
+    applauseBatch[name] = (applauseBatch[name] || 0) + 1
+
+    if (!applauseBatchTimer) {
+      applauseBatchTimer = setTimeout(flushApplauseBatch, 300)
+    }
   })
 
   socket.on('register', ({ role, name }) => {
