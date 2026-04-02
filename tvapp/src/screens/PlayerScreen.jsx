@@ -60,7 +60,7 @@ export default function PlayerScreen() {
       albumAnimation.stop()
       progressAnimation.stop()
     }
-  }, [])
+  }, [albumGlow, progressGlow])
 
   useEffect(() => {
     const socket = getSocket()
