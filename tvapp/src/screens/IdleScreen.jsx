@@ -8,6 +8,7 @@ import ApplauseOverlay from '../components/ApplauseOverlay'
 import NextUpBanner from '../components/NextUpBanner'
 import NeonBackground from '../components/NeonBackground'
 import QueueItem from '../components/QueueItem'
+import CountdownOverlay from '../components/CountdownOverlay'
 
 const WEB_URL = 'http://192.168.0.23:5173'
 
@@ -122,13 +123,19 @@ export default function IdleScreen() {
               <Text style={styles.queueTitle}>Cola de canciones</Text>
               <FlatList
                 data={queue}
-                keyExtractor={(item) => `${item.name}-${item.track.id}`}
+                keyExtractor={(item, i) => `${item.name}-${item.track.id}-${i}`}
                 renderItem={renderQueueItem}
                 scrollEnabled={true}
                 showsVerticalScrollIndicator={false}
                 removeClippedSubviews={true}
                 maxToRenderPerBatch={5}
                 windowSize={5}
+                initialNumToRender={5}
+                getItemLayout={(_, index) => ({
+                  length: 88,
+                  offset: 88 * index,
+                  index,
+                })}
               />
             </View>
           ) : (
@@ -160,6 +167,7 @@ export default function IdleScreen() {
           <Text style={styles.qrHint}>Escanea para unirte</Text>
         </View>
         <ApplauseOverlay />
+        <CountdownOverlay />
         <NextUpBanner />
       </View>
     </NeonBackground>

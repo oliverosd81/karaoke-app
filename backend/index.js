@@ -290,7 +290,7 @@ io.on('connection', (socket) => {
     applauseBatch[name] = (applauseBatch[name] || 0) + 1
 
     if (!applauseBatchTimer) {
-      applauseBatchTimer = setTimeout(flushApplauseBatch, 300)
+      applauseBatchTimer = setTimeout(flushApplauseBatch, 150)
     }
   })
 
@@ -332,19 +332,34 @@ io.on('connection', (socket) => {
     }
   })
 
-  socket.on('play_with_countdown', ({ track, userName }) => {
+  socket.on('play_with_countdown', async ({ track, userName }) => {
     const userSocket = connectedClients.users.find(u => u.name === userName)
     startCountdown(userSocket?.socketId)
-    
+
     setTimeout(async () => {
       try {
-        const response = await axios.put(
-          `https://api.spotify.com/v1/me/player/play`,
+        // Obtener dispositivo activo
+        const devicesResponse = await axios.get(
+          'https://api.spotify.com/v1/me/player/devices',
+          { headers: { Authorization: `Bearer ${spotifyToken}` } }
+        )
+        
+        const devices = devicesResponse.data.devices || []
+        const activeDevice = devices.find(d => d.is_active) || devices[0]
+
+        if (!activeDevice) {
+          console.log('No hay dispositivos Spotify disponibles')
+          return
+        }
+
+        await axios.put(
+          `https://api.spotify.com/v1/me/player/play?device_id=${activeDevice.id}`,
           { uris: [track.uri] },
           { headers: { Authorization: `Bearer ${spotifyToken}` } }
         )
+        console.log(`Reproduciendo: ${track.name} en ${activeDevice.name}`)
       } catch (err) {
-        console.log('Error play:', err.message)
+        console.log('Error play:', err.response?.data || err.message)
       }
     }, 4000)
   })
