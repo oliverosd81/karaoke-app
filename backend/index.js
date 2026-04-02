@@ -164,16 +164,149 @@ app.get('/spotify/search', async (req, res) => {
   }
 })
 
+// ─── Estado global ────────────────────────────────────────────────────────────
+
 const connectedClients = {
   tv: null,
   users: [],
   queue: []
 }
 
+let spotifyCurrentTrack = null
 let lastTrackId = null
 let notifiedAt60 = false
 let notifiedAt35 = false
 let trackEndHandled = false
+
+// ─── Sistema de votación ──────────────────────────────────────────────────────
+
+let sessionData = {
+  songs: [],
+  currentSong: null
+}
+
+const startSongTracking = (track, singerName) => {
+  sessionData.currentSong = {
+    trackId: track.id,
+    trackName: track.name,
+    artist: track.artist,
+    singerName,
+    votes: {},
+    applauseCount: 0,
+    startedAt: Date.now(),
+  }
+}
+
+const finishSongTracking = () => {
+  if (!sessionData.currentSong) return null
+
+  const song = sessionData.currentSong
+  const voteValues = Object.values(song.votes)
+  const avgStars = voteValues.length > 0
+    ? voteValues.reduce((a, b) => a + b, 0) / voteValues.length
+    : 0
+
+  const finishedSong = {
+    ...song,
+    avgStars: Math.round(avgStars * 10) / 10,
+    totalVotes: voteValues.length,
+    finishedAt: Date.now(),
+  }
+
+  sessionData.songs.push(finishedSong)
+  sessionData.currentSong = null
+
+  return finishedSong
+}
+
+const calculateRanking = () => {
+  const singerMap = {}
+
+  for (const song of sessionData.songs) {
+    if (!singerMap[song.singerName]) {
+      singerMap[song.singerName] = {
+        singerName: song.singerName,
+        songs: [],
+        totalApplause: 0,
+        totalVotes: 0,
+        avgStars: 0,
+        songCount: 0,
+        score: 0,
+      }
+    }
+
+    const singer = singerMap[song.singerName]
+    singer.songs.push({
+      trackName: song.trackName,
+      artist: song.artist,
+      avgStars: song.avgStars,
+      totalVotes: song.totalVotes,
+      applauseCount: song.applauseCount,
+    })
+    singer.totalApplause += song.applauseCount
+    singer.totalVotes += song.totalVotes
+  }
+
+  for (const singer of Object.values(singerMap)) {
+    const songsWithVotes = singer.songs.filter(s => s.totalVotes > 0)
+    singer.avgStars = songsWithVotes.length > 0
+      ? Math.round(
+          songsWithVotes.reduce((a, s) => a + s.avgStars, 0) /
+          songsWithVotes.length * 10
+        ) / 10
+      : 0
+    singer.songCount = singer.songs.length
+    singer.score = Math.round(
+      (singer.avgStars / 5) * 70 +
+      Math.min(singer.totalApplause / 50, 1) * 30
+    )
+  }
+
+  return Object.values(singerMap).sort((a, b) => b.score - a.score)
+}
+
+// ─── Sistema de batching de aplausos ─────────────────────────────────────────
+
+let applauseBatch = {}
+let applauseBatchTimer = null
+
+const flushApplauseBatch = () => {
+  if (Object.keys(applauseBatch).length === 0) return
+
+  const totalCount = Object.values(applauseBatch).reduce((a, b) => a + b, 0)
+
+  if (sessionData.currentSong) {
+    sessionData.currentSong.applauseCount += totalCount
+  }
+
+  io.emit('clap_burst', {
+    count: totalCount,
+    users: { ...applauseBatch }
+  })
+
+  applauseBatch = {}
+  applauseBatchTimer = null
+}
+
+// ─── Countdown ────────────────────────────────────────────────────────────────
+
+const startCountdown = (targetSocketId) => {
+  let count = 3
+  io.emit('countdown', { count })
+  if (targetSocketId) io.to(targetSocketId).emit('countdown_personal', { count })
+
+  const interval = setInterval(() => {
+    count--
+    if (count > 0) {
+      io.emit('countdown', { count })
+      if (targetSocketId) io.to(targetSocketId).emit('countdown_personal', { count })
+    } else {
+      clearInterval(interval)
+    }
+  }, 1000)
+}
+
+// ─── Polling de Spotify ───────────────────────────────────────────────────────
 
 const pollCurrentTrack = async () => {
   if (!spotifyToken) return
@@ -196,11 +329,32 @@ const pollCurrentTrack = async () => {
       }
 
       if (track.id !== lastTrackId) {
+        // Finalizar canción anterior
+        if (lastTrackId && sessionData.currentSong) {
+          const finishedSong = finishSongTracking()
+          if (finishedSong) {
+            io.emit('voting_window_open', {
+              singerName: finishedSong.singerName,
+              duration: 10000,
+            })
+            setTimeout(() => {
+              const updatedSong = sessionData.songs[sessionData.songs.length - 1]
+              io.emit('voting_window_closed')
+              io.emit('song_result', { song: updatedSong })
+            }, 10000)
+          }
+        }
+
         lastTrackId = track.id
-        currentTrack = track
+        spotifyCurrentTrack = track
         notifiedAt60 = false
         notifiedAt35 = false
         trackEndHandled = false
+
+        const currentSinger = connectedClients.queue[0]
+        if (currentSinger) {
+          startSongTracking(track, currentSinger.name)
+        }
 
         if (connectedClients.queue.length > 0) {
           connectedClients.queue.shift()
@@ -209,7 +363,7 @@ const pollCurrentTrack = async () => {
 
         io.emit('track_update', track)
       } else {
-        currentTrack = track
+        spotifyCurrentTrack = track
         io.emit('progress_update', {
           progress_ms: track.progress_ms,
           is_playing: track.is_playing,
@@ -217,7 +371,6 @@ const pollCurrentTrack = async () => {
 
         const timeRemaining = track.duration_ms - track.progress_ms
 
-        // Auto-avance cuando queda menos de 3 segundos
         if (
           timeRemaining <= 3000 &&
           timeRemaining > 0 &&
@@ -230,13 +383,9 @@ const pollCurrentTrack = async () => {
             const nextItem = connectedClients.queue[0]
             console.log(`Auto-avance en 3s: ${nextItem.track.name}`)
 
-            // Emitir countdown a todos
-            const userSocket = connectedClients.users.find(
-              u => u.name === nextItem.name
-            )
+            const userSocket = connectedClients.users.find(u => u.name === nextItem.name)
             startCountdown(userSocket?.socketId)
 
-            // Reproducir después del countdown
             setTimeout(async () => {
               try {
                 const devicesResponse = await axios.get(
@@ -245,7 +394,6 @@ const pollCurrentTrack = async () => {
                 )
                 const devices = devicesResponse.data.devices || []
                 const activeDevice = devices.find(d => d.is_active) || devices[0]
-
                 if (!activeDevice) return
 
                 await axios.put(
@@ -259,7 +407,6 @@ const pollCurrentTrack = async () => {
               }
             }, 4000)
           } else {
-            // Cola vacía — volver a IdleScreen
             setTimeout(() => {
               io.emit('queue_empty')
             }, 2000)
@@ -299,9 +446,8 @@ const pollCurrentTrack = async () => {
         }
       }
     } else if (response.status === 204 || !response.data) {
-      // No hay nada reproduciéndose
-      if (connectedClients.queue.length === 0 && currentTrack) {
-        currentTrack = null
+      if (connectedClients.queue.length === 0 && spotifyCurrentTrack) {
+        spotifyCurrentTrack = null
         io.emit('queue_empty')
       }
     }
@@ -312,49 +458,10 @@ const pollCurrentTrack = async () => {
 
 setInterval(pollCurrentTrack, 1000)
 
-const startCountdown = (targetSocketId) => {
-  let count = 3
-  io.emit('countdown', { count })
-  if (targetSocketId) io.to(targetSocketId).emit('countdown_personal', { count })
-
-  const interval = setInterval(() => {
-    count--
-    if (count > 0) {
-      io.emit('countdown', { count })
-      if (targetSocketId) io.to(targetSocketId).emit('countdown_personal', { count })
-    } else {
-      clearInterval(interval)
-    }
-  }, 1000)
-}
-
-  // Sistema de batching de aplausos
-  let applauseBatch = {}
-  let applauseBatchTimer = null
-
-  const flushApplauseBatch = () => {
-    if (Object.keys(applauseBatch).length === 0) return
-    
-    const totalCount = Object.values(applauseBatch).reduce((a, b) => a + b, 0)
-    io.emit('clap_burst', { 
-      count: totalCount,
-      users: { ...applauseBatch }
-    })
-    
-    applauseBatch = {}
-    applauseBatchTimer = null
-  }
+// ─── Socket.io ────────────────────────────────────────────────────────────────
 
 io.on('connection', (socket) => {
   console.log('Cliente conectado:', socket.id)
-
-  socket.on('applause', ({ name }) => {
-    applauseBatch[name] = (applauseBatch[name] || 0) + 1
-
-    if (!applauseBatchTimer) {
-      applauseBatchTimer = setTimeout(flushApplauseBatch, 150)
-    }
-  })
 
   socket.on('register', ({ role, name }) => {
     if (role === 'tv') {
@@ -367,6 +474,34 @@ io.on('connection', (socket) => {
       if (spotifyToken) {
         socket.emit('spotify_token', { token: spotifyToken })
       }
+    }
+  })
+
+  socket.on('applause', ({ name }) => {
+    applauseBatch[name] = (applauseBatch[name] || 0) + 1
+    if (!applauseBatchTimer) {
+      applauseBatchTimer = setTimeout(flushApplauseBatch, 150)
+    }
+  })
+
+  socket.on('vote', ({ userName, stars }) => {
+    if (!sessionData.currentSong) return
+    if (userName === sessionData.currentSong.singerName) return
+    sessionData.currentSong.votes[userName] = stars
+    console.log(`Voto de ${userName}: ${stars} estrellas`)
+    const voteCount = Object.keys(sessionData.currentSong.votes).length
+    io.emit('vote_update', { voteCount })
+  })
+
+  socket.on('request_ranking', () => {
+    const ranking = calculateRanking()
+    io.emit('ranking_data', { ranking })
+  })
+
+  socket.on('request_song_result', () => {
+    if (sessionData.songs.length > 0) {
+      const lastSong = sessionData.songs[sessionData.songs.length - 1]
+      io.emit('song_result', { song: lastSong })
     }
   })
 
@@ -389,8 +524,8 @@ io.on('connection', (socket) => {
   })
 
   socket.on('request_current_track', () => {
-    if (currentTrack) {
-      socket.emit('track_update', currentTrack)
+    if (spotifyCurrentTrack) {
+      socket.emit('track_update', spotifyCurrentTrack)
     }
   })
 
@@ -400,12 +535,10 @@ io.on('connection', (socket) => {
 
     setTimeout(async () => {
       try {
-        // Obtener dispositivo activo
         const devicesResponse = await axios.get(
           'https://api.spotify.com/v1/me/player/devices',
           { headers: { Authorization: `Bearer ${spotifyToken}` } }
         )
-        
         const devices = devicesResponse.data.devices || []
         const activeDevice = devices.find(d => d.is_active) || devices[0]
 

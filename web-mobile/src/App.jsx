@@ -15,6 +15,9 @@ export default function App() {
   const [nextTrack, setNextTrack] = useState(null)
   const [queueError, setQueueError] = useState(null)
   const [countdown, setCountdown] = useState(null)
+  const [currentSinger, setCurrentSinger] = useState(null)
+  const [votingWindow, setVotingWindow] = useState(null)
+  const [lastSongResult, setLastSongResult] = useState(null)
 
   useEffect(() => {
     socket = io(BACKEND_URL, { transports: ['websocket'] })
@@ -25,13 +28,30 @@ export default function App() {
       setIsNext(true)
       setNextTrack(track)
     })
+    socket.on('queue_limit_reached', ({ message }) => {
+      setQueueError(message)
+      setTimeout(() => setQueueError(null), 4000)
+    })
     socket.on('countdown_personal', ({ count }) => {
       setCountdown(count)
       setTimeout(() => setCountdown(null), 1000)
     })
-    socket.on('queue_limit_reached', ({ message }) => {
-      setQueueError(message)
-      setTimeout(() => setQueueError(null), 4000)
+    socket.on('track_update', (track) => {
+      setCurrentSinger(track.singerName || null)
+      setLastSongResult(null)
+      setVotingWindow(null)
+    })
+    socket.on('voting_window_open', ({ singerName, duration }) => {
+      setCurrentSinger(singerName)
+      setVotingWindow({ singerName, duration, openedAt: Date.now() })
+    })
+    socket.on('voting_window_closed', () => {
+      setVotingWindow(null)
+    })
+    socket.on('song_result', ({ song }) => {
+      setLastSongResult(song)
+      setCurrentSinger(null)
+      setTimeout(() => setLastSongResult(null), 8000)
     })
     return () => socket?.disconnect()
   }, [])
@@ -39,6 +59,11 @@ export default function App() {
   const handleJoin = (name) => {
     socket.emit('register', { role: 'user', name })
     setUserName(name)
+  }
+
+  const handleVote = (stars) => {
+    if (!userName) return
+    socket.emit('vote', { userName, stars })
   }
 
   if (!userName) {
@@ -56,6 +81,10 @@ export default function App() {
       onNextDismiss={() => setIsNext(false)}
       queueError={queueError}
       countdown={countdown}
+      currentSinger={currentSinger}
+      votingWindow={votingWindow}
+      lastSongResult={lastSongResult}
+      onVote={handleVote}
     />
   )
 }

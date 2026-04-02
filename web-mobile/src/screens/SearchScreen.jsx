@@ -1,11 +1,21 @@
 import { useState } from 'react'
+import VotingWindow from '../components/VotingWindow'
+import StarRating from '../components/StarRating'
 
-export default function SearchScreen({ userName, socket, backendUrl, spotifyToken, isNext, nextTrack, onNextDismiss, queueError, countdown }) {
+export default function SearchScreen({
+  userName, socket, backendUrl, spotifyToken,
+  isNext, nextTrack, onNextDismiss,
+  queueError, countdown,
+  currentSinger, votingWindow, lastSongResult, onVote
+}) {
   const [query, setQuery] = useState('')
   const [results, setResults] = useState([])
   const [loading, setLoading] = useState(false)
   const [added, setAdded] = useState(null)
   const [applauding, setApplauding] = useState(false)
+  const [myVote, setMyVote] = useState(null)
+
+  const isSinging = currentSinger === userName
 
   const handleSearch = async (e) => {
     e.preventDefault()
@@ -14,11 +24,7 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
     try {
       const res = await fetch(
         `${backendUrl}/spotify/search?q=${encodeURIComponent(query)}`,
-        {
-          headers: spotifyToken
-            ? { Authorization: `Bearer ${spotifyToken}` }
-            : {}
-        }
+        { headers: spotifyToken ? { Authorization: `Bearer ${spotifyToken}` } : {} }
       )
       const data = await res.json()
       setResults(data.tracks?.items || [])
@@ -51,13 +57,30 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
     setTimeout(() => setApplauding(false), 600)
   }
 
+  const handleVote = (stars) => {
+    setMyVote(stars)
+    onVote(stars)
+  }
+
   return (
     <div style={styles.container}>
+      {/* Ventana de votación post-canción */}
+      {votingWindow && (
+        <VotingWindow
+          votingWindow={votingWindow}
+          userName={userName}
+          onVote={handleVote}
+        />
+      )}
+
+      {/* Countdown personal */}
       {countdown && countdown > 0 && (
         <div style={styles.countdownOverlay}>
           <span style={styles.countdownNumber}>{countdown}</span>
         </div>
       )}
+
+      {/* Banner siguiente */}
       {isNext && (
         <div style={styles.nextBanner}>
           <div style={styles.nextBannerContent}>
@@ -70,17 +93,42 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
           <button style={styles.nextBannerClose} onClick={onNextDismiss}>✕</button>
         </div>
       )}
+
+      {/* Banner error cola */}
       {queueError && (
         <div style={styles.errorBanner}>
           <span style={styles.errorIcon}>⚠️</span>
           <p style={styles.errorText}>{queueError}</p>
         </div>
       )}
+
+      {/* Resultado última canción */}
+      {lastSongResult && (
+        <div style={styles.resultBanner}>
+          <p style={styles.resultTitle}>🎤 {lastSongResult.singerName}</p>
+          <p style={styles.resultTrack}>{lastSongResult.trackName}</p>
+          <div style={styles.resultStats}>
+            <span style={styles.resultStat}>⭐ {lastSongResult.avgStars > 0 ? lastSongResult.avgStars.toFixed(1) : 'Sin votos'}</span>
+            <span style={styles.resultStat}>👏 {lastSongResult.applauseCount}</span>
+            <span style={styles.resultStat}>🗳️ {lastSongResult.totalVotes} votos</span>
+          </div>
+        </div>
+      )}
+
       <div style={styles.header}>
         <div style={styles.headerTop}>
           <div>
             <h2 style={styles.title}>Hola, {userName} 👋</h2>
-            <p style={styles.subtitle}>Busca una canción para cantar</p>
+            {isSinging ? (
+              <p style={styles.singingBadge}>🎤 ¡Ahora estás cantando!</p>
+            ) : currentSinger ? (
+              <div style={styles.votingRow}>
+                <p style={styles.subtitle}>Cantando: {currentSinger}</p>
+                <StarRating onVote={handleVote} initialValue={myVote || 0} />
+              </div>
+            ) : (
+              <p style={styles.subtitle}>Busca una canción para cantar</p>
+            )}
           </div>
           <button
             style={{
@@ -94,6 +142,7 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
           </button>
         </div>
       </div>
+
       <form onSubmit={handleSearch} style={styles.form}>
         <input
           style={styles.input}
@@ -106,6 +155,7 @@ export default function SearchScreen({ userName, socket, backendUrl, spotifyToke
           {loading ? '...' : 'Buscar'}
         </button>
       </form>
+
       <div style={styles.results}>
         {results.map(track => (
           <div key={track.id} style={styles.trackCard}>
@@ -146,11 +196,24 @@ const styles = {
     boxSizing: 'border-box',
     overflow: 'hidden',
   },
+  countdownOverlay: {
+    position: 'fixed',
+    top: 0, left: 0, right: 0, bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.85)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 2000,
+  },
+  countdownNumber: {
+    fontSize: '12rem',
+    fontWeight: 'bold',
+    color: '#ff2d55',
+    textShadow: '0 0 40px #ff2d55',
+  },
   nextBanner: {
     position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
+    top: 0, left: 0, right: 0,
     backgroundColor: '#1db954',
     padding: '16px',
     display: 'flex',
@@ -164,9 +227,7 @@ const styles = {
     alignItems: 'center',
     gap: '12px',
   },
-  nextBannerIcon: {
-    fontSize: '2rem',
-  },
+  nextBannerIcon: { fontSize: '2rem' },
   nextBannerTitle: {
     color: '#ffffff',
     fontWeight: 'bold',
@@ -186,13 +247,62 @@ const styles = {
     cursor: 'pointer',
     padding: '4px 8px',
   },
+  errorBanner: {
+    position: 'fixed',
+    top: 0, left: 0, right: 0,
+    backgroundColor: '#e53e3e',
+    padding: '16px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    zIndex: 1000,
+    boxShadow: '0 4px 20px rgba(229, 62, 62, 0.4)',
+  },
+  errorIcon: { fontSize: '1.5rem' },
+  errorText: {
+    color: '#ffffff',
+    fontSize: '0.9rem',
+    margin: 0,
+    fontWeight: 'bold',
+  },
+  resultBanner: {
+    backgroundColor: '#12121a',
+    borderRadius: '12px',
+    padding: '16px',
+    border: '1px solid rgba(255,215,0,0.3)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '4px',
+    flexShrink: 0,
+  },
+  resultTitle: {
+    color: '#FFD700',
+    fontSize: '1rem',
+    fontWeight: 'bold',
+    margin: 0,
+  },
+  resultTrack: {
+    color: '#b3b3b3',
+    fontSize: '0.85rem',
+    margin: 0,
+  },
+  resultStats: {
+    display: 'flex',
+    gap: '16px',
+    marginTop: '8px',
+  },
+  resultStat: {
+    color: '#ffffff',
+    fontSize: '0.9rem',
+    fontWeight: 'bold',
+  },
   header: {
     flexShrink: 0,
     paddingTop: '8px',
   },
   headerTop: {
     display: 'flex',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
   },
   title: {
@@ -205,16 +315,23 @@ const styles = {
     fontSize: '0.85rem',
     margin: 0,
   },
+  singingBadge: {
+    color: '#ff2d55',
+    fontSize: '0.9rem',
+    fontWeight: 'bold',
+    margin: 0,
+  },
+  votingRow: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+  },
   applauseButton: {
     fontSize: '2.5rem',
     background: 'none',
     border: 'none',
     cursor: 'pointer',
     padding: '8px',
-    borderRadius: '50%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
     userSelect: 'none',
     WebkitUserSelect: 'none',
   },
@@ -301,45 +418,5 @@ const styles = {
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
-  },
-  errorBanner: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: '#e53e3e',
-    padding: '16px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    zIndex: 1000,
-    boxShadow: '0 4px 20px rgba(229, 62, 62, 0.4)',
-  },
-  errorIcon: {
-    fontSize: '1.5rem',
-  },
-  errorText: {
-    color: '#ffffff',
-    fontSize: '0.9rem',
-    margin: 0,
-    fontWeight: 'bold',
-  },
-  countdownOverlay: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.85)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 2000,
-  },
-  countdownNumber: {
-    fontSize: '12rem',
-    fontWeight: 'bold',
-    color: '#ff2d55',
-    textShadow: '0 0 40px #ff2d55',
   },
 }
