@@ -173,6 +173,7 @@ const connectedClients = {
 let lastTrackId = null
 let notifiedAt60 = false
 let notifiedAt35 = false
+let trackEndHandled = false
 
 const pollCurrentTrack = async () => {
   if (!spotifyToken) return
@@ -181,6 +182,7 @@ const pollCurrentTrack = async () => {
       'https://api.spotify.com/v1/me/player/currently-playing',
       { headers: { Authorization: `Bearer ${spotifyToken}` } }
     )
+
     if (response.data && response.data.item) {
       const track = {
         id: response.data.item.id,
@@ -198,6 +200,7 @@ const pollCurrentTrack = async () => {
         currentTrack = track
         notifiedAt60 = false
         notifiedAt35 = false
+        trackEndHandled = false
 
         if (connectedClients.queue.length > 0) {
           connectedClients.queue.shift()
@@ -213,6 +216,55 @@ const pollCurrentTrack = async () => {
         })
 
         const timeRemaining = track.duration_ms - track.progress_ms
+
+        // Auto-avance cuando queda menos de 3 segundos
+        if (
+          timeRemaining <= 3000 &&
+          timeRemaining > 0 &&
+          !trackEndHandled &&
+          track.is_playing
+        ) {
+          trackEndHandled = true
+
+          if (connectedClients.queue.length > 0) {
+            const nextItem = connectedClients.queue[0]
+            console.log(`Auto-avance en 3s: ${nextItem.track.name}`)
+
+            // Emitir countdown a todos
+            const userSocket = connectedClients.users.find(
+              u => u.name === nextItem.name
+            )
+            startCountdown(userSocket?.socketId)
+
+            // Reproducir después del countdown
+            setTimeout(async () => {
+              try {
+                const devicesResponse = await axios.get(
+                  'https://api.spotify.com/v1/me/player/devices',
+                  { headers: { Authorization: `Bearer ${spotifyToken}` } }
+                )
+                const devices = devicesResponse.data.devices || []
+                const activeDevice = devices.find(d => d.is_active) || devices[0]
+
+                if (!activeDevice) return
+
+                await axios.put(
+                  `https://api.spotify.com/v1/me/player/play?device_id=${activeDevice.id}`,
+                  { uris: [nextItem.track.uri] },
+                  { headers: { Authorization: `Bearer ${spotifyToken}` } }
+                )
+                console.log(`Reproduciendo automáticamente: ${nextItem.track.name}`)
+              } catch (err) {
+                console.log('Error auto-avance:', err.response?.data || err.message)
+              }
+            }, 4000)
+          } else {
+            // Cola vacía — volver a IdleScreen
+            setTimeout(() => {
+              io.emit('queue_empty')
+            }, 2000)
+          }
+        }
 
         if (
           timeRemaining <= 60000 &&
@@ -246,6 +298,12 @@ const pollCurrentTrack = async () => {
           }
         }
       }
+    } else if (response.status === 204 || !response.data) {
+      // No hay nada reproduciéndose
+      if (connectedClients.queue.length === 0 && currentTrack) {
+        currentTrack = null
+        io.emit('queue_empty')
+      }
     }
   } catch (err) {
     // silencioso
@@ -256,13 +314,17 @@ setInterval(pollCurrentTrack, 1000)
 
 const startCountdown = (targetSocketId) => {
   let count = 3
+  io.emit('countdown', { count })
+  if (targetSocketId) io.to(targetSocketId).emit('countdown_personal', { count })
+
   const interval = setInterval(() => {
-    io.emit('countdown', { count })
-    if (targetSocketId) {
-      io.to(targetSocketId).emit('countdown_personal', { count })
-    }
     count--
-    if (count < 0) clearInterval(interval)
+    if (count > 0) {
+      io.emit('countdown', { count })
+      if (targetSocketId) io.to(targetSocketId).emit('countdown_personal', { count })
+    } else {
+      clearInterval(interval)
+    }
   }, 1000)
 }
 

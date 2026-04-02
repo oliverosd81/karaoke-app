@@ -44,11 +44,18 @@ export default function App() {
   useEffect(() => {
     if (!navReady) return
     const socket = connectSocket()
+
     socket.on('track_update', (_track: unknown) => {
       navigationRef.current?.navigate('Player')
     })
+
+    socket.on('queue_empty', () => {
+      navigationRef.current?.navigate('Idle')
+    })
+
     return () => {
       socket.off('track_update')
+      socket.off('queue_empty')
     }
   }, [navReady])
 
