@@ -1,23 +1,31 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, Text, StyleSheet, Animated } from 'react-native'
+import { View, StyleSheet, Animated } from 'react-native'
 import { COLORS } from '../utils/constants'
 import { getSocket } from '../services/socket'
 
 export default function CountdownOverlay() {
-  const [count, setCount] = useState(null)
+  const [currentCount, setCurrentCount] = useState(null)
   const scale = useRef(new Animated.Value(0)).current
   const opacity = useRef(new Animated.Value(0)).current
+  const animationRef = useRef(null)
 
   useEffect(() => {
     const socket = getSocket()
     if (!socket) return
 
     socket.on('countdown', ({ count }) => {
-      setCount(count)
-      scale.setValue(0)
-      opacity.setValue(1)
+      if (animationRef.current) {
+        animationRef.current.stop()
+      }
 
-      Animated.parallel([
+      scale.stopAnimation()
+      opacity.stopAnimation()
+      scale.setValue(0)
+      opacity.setValue(0)
+
+      setCurrentCount(count)
+
+      animationRef.current = Animated.parallel([
         Animated.spring(scale, {
           toValue: 1,
           friction: 4,
@@ -25,20 +33,37 @@ export default function CountdownOverlay() {
           useNativeDriver: true,
         }),
         Animated.sequence([
-          Animated.delay(600),
+          Animated.timing(opacity, {
+            toValue: 1,
+            duration: 100,
+            useNativeDriver: true,
+          }),
+          Animated.delay(500),
           Animated.timing(opacity, {
             toValue: 0,
-            duration: 400,
+            duration: 300,
             useNativeDriver: true,
           }),
         ]),
-      ]).start()
+      ])
+
+      animationRef.current.start(({ finished }) => {
+        if (finished) {
+          animationRef.current = null
+        }
+      })
     })
 
-    return () => socket.off('countdown')
+    return () => {
+      socket.off('countdown')
+      if (animationRef.current) {
+        animationRef.current.stop()
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  if (count === null || count <= 0) return null
+  if (currentCount === null || currentCount <= 0) return null
 
   return (
     <View style={styles.container} pointerEvents="none">
@@ -51,7 +76,7 @@ export default function CountdownOverlay() {
           },
         ]}
       >
-        {count}
+        {currentCount}
       </Animated.Text>
     </View>
   )
