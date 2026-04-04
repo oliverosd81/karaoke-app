@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { View, Text, FlatList, Animated } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
+import { COLORS } from '../utils/constants'
 import { styles } from './IdleScreen.styles'
 import { getDevices } from '../services/spotify'
 import { getSocket } from '../services/socket'

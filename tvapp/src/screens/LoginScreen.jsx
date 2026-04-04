@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import { View, Text, TouchableOpacity, ActivityIndicator, Animated } from 'react-native'
 import { WebView } from 'react-native-webview'
+import { COLORS } from '../utils/constants'
 import { getAuthUrl, exchangeCodeForToken } from '../services/spotify'
 import NeonBackground from '../components/NeonBackground'
 import { styles } from './LoginScreen.styles'
