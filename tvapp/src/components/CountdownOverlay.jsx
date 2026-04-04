@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, StyleSheet, Animated } from 'react-native'
-import { COLORS } from '../utils/constants'
+import { View, Animated } from 'react-native'
 import { getSocket } from '../services/socket'
+import { styles } from './CountdownOverlay.styles'
 
 export default function CountdownOverlay() {
   const [currentCount, setCurrentCount] = useState(null)
@@ -82,22 +82,3 @@ export default function CountdownOverlay() {
   )
 }
 
-const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 998,
-  },
-  number: {
-    fontSize: 200,
-    fontWeight: 'bold',
-    color: COLORS.text,
-    textShadowColor: COLORS.neonPink,
-    textShadowRadius: 40,
-  },
-})

@@ -8,6 +8,7 @@ import LoginScreen from './src/screens/LoginScreen'
 import RankingScreen from './src/screens/RankingScreen'
 import SongResultOverlay from './src/components/SongResultOverlay'
 import { connectSocket, disconnectSocket } from './src/services/socket'
+import { styles } from './App.styles'
 import { getAccessToken, sendTokenToBackend } from './src/services/spotify'
 
 LogBox.ignoreLogs(['Expected static flag was missing'])
@@ -109,7 +110,7 @@ export default function App() {
 
   if (checking) {
     return (
-      <View style={{ flex: 1, backgroundColor: '#0a0a0f', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#1db954" />
       </View>
     )

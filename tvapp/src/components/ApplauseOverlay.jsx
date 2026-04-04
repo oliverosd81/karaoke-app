@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { View, Text, StyleSheet, Animated, Dimensions } from 'react-native'
+import { View, Text, Animated, Dimensions } from 'react-native'
 import { COLORS } from '../utils/constants'
 import { getSocket } from '../services/socket'
+import { styles } from './ApplauseOverlay.styles'
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
@@ -253,33 +254,3 @@ export default function ApplauseOverlay() {
   )
 }
 
-const styles = StyleSheet.create({
-  container: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 999,
-  },
-  emoji: {
-    position: 'absolute',
-    bottom: 60,
-  },
-  emojiText: {
-    fontSize: 56,
-  },
-  celebrationEmoji: {
-    position: 'absolute',
-    top: SCREEN_WIDTH * 0.15,
-  },
-  celebrationText: {
-    fontSize: 140,
-  },
-  sparkle: {
-    position: 'absolute',
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-  },
-})

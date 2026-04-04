@@ -361,7 +361,7 @@ const pollCurrentTrack = async () => {
           io.emit('queue_updated', { queue: connectedClients.queue })
         }
 
-        io.emit('track_update', track)
+        io.emit('track_update', { ...track, singerName: currentSinger?.name || null })
       } else {
         spotifyCurrentTrack = track
         io.emit('progress_update', {
@@ -379,37 +379,58 @@ const pollCurrentTrack = async () => {
         ) {
           trackEndHandled = true
 
+          // Abrir ventana de votación cuando termina la canción (~3s)
+          setTimeout(() => {
+            const finishedSong = finishSongTracking()
+            if (finishedSong) {
+              io.emit('voting_window_open', {
+                singerName: finishedSong.singerName,
+                duration: 10000,
+              })
+              // Cerrar ventana de votación y mostrar resultado (10s después)
+              setTimeout(() => {
+                const updatedSong = sessionData.songs[sessionData.songs.length - 1]
+                io.emit('voting_window_closed')
+                io.emit('song_result', { song: updatedSong })
+              }, 10000)
+            }
+          }, 3000)
+
           if (connectedClients.queue.length > 0) {
             const nextItem = connectedClients.queue[0]
-            console.log(`Auto-avance en 3s: ${nextItem.track.name}`)
-
+            console.log(`Auto-avance programado: ${nextItem.track.name}`)
             const userSocket = connectedClients.users.find(u => u.name === nextItem.name)
-            startCountdown(userSocket?.socketId)
 
-            setTimeout(async () => {
-              try {
-                const devicesResponse = await axios.get(
-                  'https://api.spotify.com/v1/me/player/devices',
-                  { headers: { Authorization: `Bearer ${spotifyToken}` } }
-                )
-                const devices = devicesResponse.data.devices || []
-                const activeDevice = devices.find(d => d.is_active) || devices[0]
-                if (!activeDevice) return
+            // Countdown después de: ~3s fin + 10s votación + 6s resultado = 19s desde trigger
+            setTimeout(() => {
+              startCountdown(userSocket?.socketId)
 
-                await axios.put(
-                  `https://api.spotify.com/v1/me/player/play?device_id=${activeDevice.id}`,
-                  { uris: [nextItem.track.uri] },
-                  { headers: { Authorization: `Bearer ${spotifyToken}` } }
-                )
-                console.log(`Reproduciendo automáticamente: ${nextItem.track.name}`)
-              } catch (err) {
-                console.log('Error auto-avance:', err.response?.data || err.message)
-              }
-            }, 4000)
+              // Reproducir la siguiente canción 4s después del countdown
+              setTimeout(async () => {
+                try {
+                  const devicesResponse = await axios.get(
+                    'https://api.spotify.com/v1/me/player/devices',
+                    { headers: { Authorization: `Bearer ${spotifyToken}` } }
+                  )
+                  const devices = devicesResponse.data.devices || []
+                  const activeDevice = devices.find(d => d.is_active) || devices[0]
+                  if (!activeDevice) return
+
+                  await axios.put(
+                    `https://api.spotify.com/v1/me/player/play?device_id=${activeDevice.id}`,
+                    { uris: [nextItem.track.uri] },
+                    { headers: { Authorization: `Bearer ${spotifyToken}` } }
+                  )
+                  console.log(`Reproduciendo automáticamente: ${nextItem.track.name}`)
+                } catch (err) {
+                  console.log('Error auto-avance:', err.response?.data || err.message)
+                }
+              }, 4000)
+            }, 19000)
           } else {
             setTimeout(() => {
               io.emit('queue_empty')
-            }, 2000)
+            }, 19000)
           }
         }
 

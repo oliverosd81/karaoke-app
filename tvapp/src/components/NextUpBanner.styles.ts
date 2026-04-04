@@ -1,0 +1,81 @@
+import { StyleSheet } from 'react-native'
+import { COLORS, FONTS } from '../utils/constants'
+
+export const styles = StyleSheet.create({
+  container: {
+    position: 'absolute',
+    bottom: 32,
+    left: 32,
+    borderRadius: 20,
+    minWidth: 300,
+    maxWidth: 380,
+    overflow: 'hidden',
+    zIndex: 100,
+  },
+  glowBackground: {
+    position: 'absolute',
+    top: -10,
+    left: -10,
+    right: -10,
+    bottom: -10,
+    backgroundColor: COLORS.neonCyan,
+    borderRadius: 25,
+    shadowColor: COLORS.neonCyan,
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 20,
+  },
+  neonBorder: {
+    position: 'absolute',
+    top: -2,
+    left: -2,
+    right: -2,
+    bottom: -2,
+    borderWidth: 3,
+    borderColor: COLORS.neonCyan,
+    borderRadius: 22,
+  },
+  content: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 20,
+    position: 'relative',
+    zIndex: 1,
+  },
+  label: {
+    fontSize: 11,
+    color: COLORS.neonCyan,
+    fontWeight: 'bold',
+    textTransform: 'uppercase',
+    letterSpacing: 2,
+    marginBottom: 10,
+    textShadowColor: COLORS.neonCyan,
+    textShadowRadius: 8,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  micro: {
+    fontSize: 32,
+    textShadowColor: COLORS.neonPink,
+    textShadowRadius: 10,
+  },
+  info: {
+    flex: 1,
+  },
+  trackName: {
+    fontSize: FONTS.medium,
+    color: COLORS.text,
+    fontWeight: 'bold',
+    textShadowColor: COLORS.text,
+    textShadowRadius: 2,
+  },
+  userName: {
+    fontSize: 13,
+    color: COLORS.neonYellow,
+    marginTop: 4,
+    textShadowColor: COLORS.neonYellow,
+    textShadowRadius: 6,
+  },
+})

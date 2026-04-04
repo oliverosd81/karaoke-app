@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import StarRating from './StarRating'
+import { styles } from './VotingWindow.styles'
 
 function VotingWindowInner({ singerName, userName, onVote }) {
   const [timeLeft, setTimeLeft] = useState(10)
@@ -79,91 +80,3 @@ export default function VotingWindow({ votingWindow, userName, onVote }) {
   )
 }
 
-const styles = {
-  overlay: {
-    position: 'fixed',
-    top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.92)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    zIndex: 3000,
-    padding: '24px',
-  },
-  card: {
-    backgroundColor: '#12121a',
-    borderRadius: '20px',
-    padding: '32px 24px',
-    width: '100%',
-    maxWidth: '340px',
-    border: '1px solid rgba(255,255,255,0.1)',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '16px',
-  },
-  timer: {
-    width: '100%',
-    height: '6px',
-    backgroundColor: '#1e1e2e',
-    borderRadius: '3px',
-    overflow: 'hidden',
-  },
-  timerBar: {
-    height: '100%',
-    borderRadius: '3px',
-    transition: 'width 1s linear, background-color 0.3s ease',
-  },
-  timeText: {
-    color: '#666680',
-    fontSize: '0.8rem',
-    margin: 0,
-    alignSelf: 'flex-end',
-  },
-  title: {
-    color: '#ffffff',
-    fontSize: '1.3rem',
-    fontWeight: 'bold',
-    margin: 0,
-    textAlign: 'center',
-  },
-  singer: {
-    color: '#1db954',
-    fontSize: '1.1rem',
-    margin: 0,
-    fontWeight: 'bold',
-  },
-  singerMessage: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '16px 0',
-  },
-  singerIcon: { fontSize: '3rem' },
-  singerText: {
-    color: '#ffffff',
-    fontSize: '1.3rem',
-    fontWeight: 'bold',
-    margin: 0,
-  },
-  singerSub: {
-    color: '#b3b3b3',
-    fontSize: '0.9rem',
-    margin: 0,
-    textAlign: 'center',
-  },
-  votedMessage: {
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '8px',
-  },
-  votedIcon: { fontSize: '2.5rem' },
-  votedText: {
-    color: '#1db954',
-    fontSize: '1.1rem',
-    fontWeight: 'bold',
-    margin: 0,
-  },
-}
