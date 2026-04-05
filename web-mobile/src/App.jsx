@@ -1,75 +1,208 @@
+/**
+ * App.jsx — Componente raíz de la aplicación web móvil
+ *
+ * Punto de entrada principal de la web móvil del karaoke.
+ * Gestiona la conexión Socket.io con el backend y centraliza
+ * todo el estado global de la sesión: usuario, token de Spotify,
+ * canción en curso, ventana de votación, resultados y notificaciones.
+ *
+ * Flujo de navegación:
+ *  1. Si no hay userName → muestra JoinScreen (formulario de nombre)
+ *  2. Tras hacer join → muestra SearchScreen con todas las funciones
+ */
+
 import { useState, useEffect } from 'react'
 import { io } from 'socket.io-client'
 import JoinScreen from './screens/JoinScreen'
 import SearchScreen from './screens/SearchScreen'
 
+// ── CONFIGURACIÓN DE RED ──
+/** URL del servidor backend. Debe coincidir con la IP del PC de desarrollo. */
 const BACKEND_URL = 'http://192.168.0.23:3001'
 
+// ── INSTANCIA DE SOCKET ──
+/**
+ * Variable de módulo que almacena la instancia de Socket.io.
+ * Se inicializa dentro del useEffect para evitar crear múltiples
+ * conexiones en renders sucesivos durante el desarrollo con HMR.
+ */
 let socket = null
 
+/**
+ * Componente raíz de la aplicación.
+ *
+ * Responsabilidades:
+ * - Crear y gestionar el ciclo de vida del socket (connect / disconnect)
+ * - Escuchar todos los eventos del backend y actualizar el estado global
+ * - Decidir qué pantalla renderizar según si el usuario ya se ha unido
+ * - Propagar callbacks de acción (join, vote) a las pantallas hijas
+ */
 export default function App() {
+  // ── ESTADO DE SESIÓN ──
+  /** Nombre del usuario tras unirse a la sesión; null mientras no se ha unido. */
   const [userName, setUserName] = useState(null)
+
+  /** Indica si el socket está actualmente conectado al backend. */
   const [connected, setConnected] = useState(false)
+
+  /** Token de acceso de Spotify recibido desde el backend para hacer búsquedas. */
   const [spotifyToken, setSpotifyToken] = useState(null)
+
+  // ── ESTADO DE NOTIFICACIONES ──
+  /**
+   * true cuando el backend notifica que este usuario es el siguiente en cantar.
+   * Se activa con el evento `you_are_next` (35 s antes de que empiece la canción).
+   */
   const [isNext, setIsNext] = useState(false)
+
+  /** Datos de la pista que corresponde cantar al usuario cuando isNext es true. */
   const [nextTrack, setNextTrack] = useState(null)
+
+  /**
+   * Mensaje de error cuando el usuario supera el límite de canciones en cola (2).
+   * Se limpia automáticamente tras 4 segundos.
+   */
   const [queueError, setQueueError] = useState(null)
+
+  /**
+   * Número del countdown personal (3 → 2 → 1) justo antes de que el cantante
+   * empiece su canción. Se resetea a null tras cada segundo para poder volver
+   * a disparar la animación en el siguiente valor.
+   */
   const [countdown, setCountdown] = useState(null)
+
+  // ── ESTADO DE LA CANCIÓN EN CURSO ──
+  /**
+   * Nombre del cantante actual, sincronizado con el evento `track_update`
+   * y `voting_window_open` del backend.
+   * null cuando no hay canción en reproducción.
+   */
   const [currentSinger, setCurrentSinger] = useState(null)
+
+  // ── ESTADO DE VOTACIÓN ──
+  /**
+   * Datos de la ventana de votación post-canción.
+   * Formato: { singerName, duration, openedAt }
+   * null cuando la ventana está cerrada.
+   */
   const [votingWindow, setVotingWindow] = useState(null)
+
+  /**
+   * Resultado de la última canción finalizada.
+   * Formato: { singerName, trackName, avgStars, applauseCount, totalVotes }
+   * Se muestra durante 8 s y luego se limpia automáticamente.
+   */
   const [lastSongResult, setLastSongResult] = useState(null)
 
+  // ── EFECTOS: CONEXIÓN Y EVENTOS SOCKET ──
   useEffect(() => {
+    // Crear la conexión forzando transporte WebSocket (evita polling HTTP)
     socket = io(BACKEND_URL, { transports: ['websocket'] })
+
+    // Eventos de conexión básicos
     socket.on('connect', () => setConnected(true))
     socket.on('disconnect', () => setConnected(false))
+
+    // Token de Spotify enviado por el backend para que el cliente pueda buscar canciones
     socket.on('spotify_token', ({ token }) => setSpotifyToken(token))
+
+    // El backend avisa 35 s antes de que toque cantar: mostrar banner de aviso
     socket.on('you_are_next', ({ track }) => {
       setIsNext(true)
       setNextTrack(track)
     })
+
+    // El usuario intentó añadir más canciones de las permitidas (límite: 2)
     socket.on('queue_limit_reached', ({ message }) => {
       setQueueError(message)
+      // Limpiar el error tras 4 s para que el banner desaparezca solo
       setTimeout(() => setQueueError(null), 4000)
     })
+
+    /**
+     * Countdown personal: el backend envía los valores 3, 2 y 1 con 1 s de intervalo.
+     * Se resetea a null tras 1 s para que la animación pueda volver a dispararse
+     * en el siguiente número (sin null entre valores el estado no cambiaría).
+     */
     socket.on('countdown_personal', ({ count }) => {
       setCountdown(count)
       setTimeout(() => setCountdown(null), 1000)
     })
+
+    /**
+     * Nueva canción en reproducción:
+     * - Actualizar el cantante actual
+     * - Limpiar el resultado de la canción anterior (ya no es relevante)
+     * - Cerrar la ventana de votación si quedaba abierta
+     */
     socket.on('track_update', (track) => {
       setCurrentSinger(track.singerName || null)
       setLastSongResult(null)
       setVotingWindow(null)
     })
+
+    /**
+     * El backend abre la ventana de votación al terminar una canción.
+     * Se guarda la hora de apertura para poder calcular el tiempo restante
+     * en caso de que el componente se monte tarde.
+     */
     socket.on('voting_window_open', ({ singerName, duration }) => {
       setCurrentSinger(singerName)
       setVotingWindow({ singerName, duration, openedAt: Date.now() })
     })
+
+    // El backend cierra la ventana de votación (transcurridos los 10 s)
     socket.on('voting_window_closed', () => {
       setVotingWindow(null)
     })
+
+    /**
+     * Resultado de la canción que acaba de terminar.
+     * Se muestra 8 s en la tab de Sesión y luego se limpia.
+     * También se limpia el cantante actual porque ya no hay nadie cantando.
+     */
     socket.on('song_result', ({ song }) => {
       setLastSongResult(song)
       setCurrentSinger(null)
       setTimeout(() => setLastSongResult(null), 8000)
     })
+
+    // Limpiar la conexión al desmontar el componente (HMR / cierre de pestaña)
     return () => socket?.disconnect()
   }, [])
 
+  // ── HANDLERS DE ACCIÓN ──
+
+  /**
+   * Registra al usuario en el backend con su nombre y cambia la pantalla
+   * de JoinScreen a SearchScreen actualizando el estado local.
+   *
+   * @param {string} name - Nombre elegido por el usuario (ya sanitizado)
+   */
   const handleJoin = (name) => {
     socket.emit('register', { role: 'user', name })
     setUserName(name)
   }
 
+  /**
+   * Envía el voto de estrellas del usuario al backend.
+   * No hace nada si el usuario aún no se ha unido (guarda por si acaso).
+   *
+   * @param {number} stars - Puntuación elegida (1-5)
+   */
   const handleVote = (stars) => {
     if (!userName) return
     socket.emit('vote', { userName, stars })
   }
 
+  // ── RENDERIZADO ──
+
+  // Pantalla de entrada: el usuario todavía no ha introducido su nombre
   if (!userName) {
     return <JoinScreen onJoin={handleJoin} connected={connected} />
   }
 
+  // Pantalla principal: se pasa todo el estado global como props
   return (
     <SearchScreen
       userName={userName}

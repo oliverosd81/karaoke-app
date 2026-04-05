@@ -1,7 +1,18 @@
+/**
+ * JoinScreen.styles.js — Estilos de la pantalla de entrada (JoinScreen)
+ *
+ * Objeto de estilos en línea compatible con React (propiedades camelCase).
+ * Paleta oscura con acentos en magenta (#ff7cf5) coherente con el resto
+ * de la aplicación.
+ */
+
 export const styles = {
+  // ── LAYOUT PRINCIPAL ──
+
+  /** Contenedor raíz: ocupa toda la pantalla y centra el contenido vertical y horizontalmente. */
   container: {
     minHeight: '100vh',
-    backgroundColor: '#0e0e14',
+    backgroundColor: '#0e0e14',   /* Fondo oscuro base de la app */
     display: 'flex',
     flexDirection: 'column',
     alignItems: 'center',
@@ -9,6 +20,10 @@ export const styles = {
     padding: '24px',
     gap: '20px',
   },
+
+  // ── TEXTOS ──
+
+  /** Título principal de la app con efecto de brillo (glow) magenta. */
   title: {
     color: '#f3eff9',
     fontSize: '2rem',
@@ -17,11 +32,17 @@ export const styles = {
     textShadow: '0 0 20px rgba(255, 124, 245, 0.6)',
     margin: 0,
   },
+
+  /** Subtítulo de instrucción para el usuario. */
   subtitle: {
     color: '#acaab2',
     fontSize: '1rem',
     margin: 0,
   },
+
+  // ── FORMULARIO ──
+
+  /** Contenedor del formulario: apila input y botón en columna con ancho máximo. */
   form: {
     display: 'flex',
     flexDirection: 'column',
@@ -29,6 +50,8 @@ export const styles = {
     width: '100%',
     maxWidth: '320px',
   },
+
+  /** Campo de texto para el nombre del usuario. */
   input: {
     padding: '14px 16px',
     borderRadius: '12px',
@@ -40,18 +63,28 @@ export const styles = {
     fontFamily: "'Plus Jakarta Sans', sans-serif",
     transition: 'border-color 0.2s, box-shadow 0.2s',
   },
+
+  /**
+   * Botón de envío con gradiente magenta.
+   * La opacidad se gestiona dinámicamente en el componente según
+   * el estado de conexión y si el campo tiene texto.
+   */
   button: {
     padding: '14px',
     borderRadius: '12px',
     border: 'none',
     background: 'linear-gradient(135deg, #ff7cf5, #ff51fa)',
-    color: '#580058',
+    color: '#580058',             /* Color de texto oscuro para contraste sobre el gradiente */
     fontSize: '1rem',
     fontWeight: '700',
     fontFamily: "'Space Grotesk', sans-serif",
     cursor: 'pointer',
     boxShadow: '0 0 20px rgba(255, 124, 245, 0.3)',
   },
+
+  // ── INDICADOR DE ESTADO ──
+
+  /** Texto pequeño que muestra si el socket está conectado o no al backend. */
   status: {
     color: '#76747c',
     fontSize: '0.8rem',
