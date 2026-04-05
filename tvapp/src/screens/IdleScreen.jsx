@@ -87,6 +87,7 @@ export default function IdleScreen() {
       item={item}
       index={index}
       onPlay={handlePlay}
+      isFirst={index === 0}
     />
   ), [handlePlay])
 

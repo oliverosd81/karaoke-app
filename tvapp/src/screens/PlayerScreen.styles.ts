@@ -30,9 +30,9 @@ export const styles = StyleSheet.create({
     gap: 16,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(18, 18, 26, 0.8)',
+    backgroundColor: 'rgba(19, 19, 26, 0.85)',
     borderRightWidth: 1,
-    borderRightColor: 'rgba(0, 245, 255, 0.2)',
+    borderRightColor: 'rgba(0, 251, 251, 0.2)',
   },
   albumContainer: {
     shadowColor: COLORS.neonPink,
@@ -66,11 +66,11 @@ export const styles = StyleSheet.create({
   },
   progressBar: {
     height: 6,
-    backgroundColor: COLORS.surfaceLight,
+    backgroundColor: COLORS.surfaceContainerHigh,
     borderRadius: 3,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: 'rgba(0, 245, 255, 0.2)',
+    borderColor: 'rgba(0, 251, 251, 0.2)',
   },
   progressFill: {
     height: '100%',

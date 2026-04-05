@@ -35,7 +35,7 @@ export const styles = StyleSheet.create({
     borderRadius: 22,
   },
   content: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceContainerHigh,
     borderRadius: 20,
     padding: 20,
     position: 'relative',

@@ -14,32 +14,50 @@ export const SPOTIFY_CONFIG = {
   ],
 }
 
+// === DESIGN SYSTEM: Kinetic Neon Pulse ===
 export const COLORS = {
-  // Base colors
-  background: '#0a0a0f',
-  surface: '#12121a',
-  surfaceLight: '#1e1e2e',
-  primary: '#1db954',
-  primaryDark: '#158a3e',
-  text: '#ffffff',
-  textSecondary: '#b3b3b3',
-  textMuted: '#666680',
-  accent: '#7c3aed',
-  accentLight: '#a855f7',
-  error: '#e53e3e',
-  warning: '#f59e0b',
+  // Backgrounds
+  background: '#0e0e14',
+  surface: '#13131a',           // surfaceContainerLow
+  surfaceLight: '#191920',      // surfaceContainer
 
-  // Neon colors for karaoke club theme
-  neonPink: '#ff2d55',
-  neonCyan: '#00f5ff',
-  neonPurple: '#bf5af2',
-  neonYellow: '#ffd60a',
-  neonBlue: '#0a84ff',
-  neonGreen: '#30d158',
+  // Primary: Electric Pink
+  primary: '#ff7cf5',
+  primaryDark: '#ff51fa',
 
-  // Gradient colors
-  gradientStart: '#1a0033',
-  gradientEnd: '#0a0a1a',
+  // Text
+  text: '#f3eff9',
+  textSecondary: '#acaab2',
+  textMuted: '#76747c',
+
+  // Semantic
+  accent: '#ff7cf5',
+  accentLight: '#ff51fa',
+  error: '#ff6e84',
+  errorContainer: '#a70138',
+  warning: '#69fd5d',
+
+  // Neon palette (Kinetic Neon Pulse)
+  neonPink: '#ff7cf5',          // Electric Pink (primary)
+  neonCyan: '#00fbfb',          // Cyan (secondary)
+  neonPurple: '#ff7cf5',        // → Electric Pink
+  neonYellow: '#69fd5d',        // → Lime Green (tertiary)
+  neonBlue: '#00fbfb',          // → Cyan
+  neonGreen: '#69fd5d',         // Lime Green (tertiary)
+
+  // Extended surface tokens
+  surfaceContainer: '#191920',
+  surfaceContainerHigh: '#1f1f27',
+  surfaceContainerHighest: '#25252e',
+  surfaceContainerLow: '#13131a',
+  surfaceBright: '#2b2b35',
+  surfaceVariant: '#25252e',
+  outline: '#76747c',
+  outlineVariant: '#48474e',
+
+  // Gradient helpers
+  gradientStart: '#1a001a',
+  gradientEnd: '#0e0e14',
   gradientPink: '#2a0a1a',
   gradientCyan: '#0a1a2a',
 }
@@ -52,12 +70,12 @@ export const FONTS = {
   xxlarge: 48,
 }
 
-// Neon text gradient presets
+// Neon gradient presets (Kinetic Neon Pulse)
 export const NEON_GRADIENTS = {
-  pinkCyan: ['#ff2d55', '#00f5ff'],
-  purplePink: ['#bf5af2', '#ff2d55'],
-  greenCyan: ['#1db954', '#00f5ff'],
-  rainbow: ['#ff2d55', '#ffd60a', '#30d158', '#00f5ff', '#bf5af2'],
+  pinkCyan: ['#ff7cf5', '#00fbfb'],
+  purplePink: ['#ff7cf5', '#ff51fa'],
+  greenCyan: ['#69fd5d', '#00fbfb'],
+  rainbow: ['#ff7cf5', '#69fd5d', '#00fbfb', '#ff51fa', '#69fd5d'],
 }
 
 // Animation durations

@@ -11,14 +11,14 @@ export const styles = StyleSheet.create({
     zIndex: 500,
   },
   card: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceContainerHigh,
     borderRadius: 24,
     padding: 48,
     alignItems: 'center',
     gap: 12,
     minWidth: 400,
     borderWidth: 1,
-    borderColor: 'rgba(255,215,0,0.3)',
+    borderColor: 'rgba(255, 124, 245, 0.3)',
   },
   finishedLabel: {
     fontSize: FONTS.small,
@@ -45,7 +45,7 @@ export const styles = StyleSheet.create({
   divider: {
     width: '80%',
     height: 1,
-    backgroundColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: COLORS.outlineVariant,
     marginVertical: 8,
   },
   starsRow: {

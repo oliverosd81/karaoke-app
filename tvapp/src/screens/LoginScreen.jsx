@@ -9,6 +9,7 @@ import { styles } from './LoginScreen.styles'
 export default function LoginScreen({ onLoginSuccess }) {
   const [showWebView, setShowWebView] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [buttonFocused, setButtonFocused] = useState(false)
   const handledRef = useRef(false)
 
   const titleGlow = useRef(new Animated.Value(0)).current
@@ -148,14 +149,17 @@ export default function LoginScreen({ onLoginSuccess }) {
             ]}
           >
             <TouchableOpacity
-              style={styles.button}
+              style={[styles.button, buttonFocused && styles.buttonFocused]}
               onPressIn={handlePressIn}
               onPressOut={handlePressOut}
+              onFocus={() => setButtonFocused(true)}
+              onBlur={() => setButtonFocused(false)}
               onPress={() => {
                 handledRef.current = false
                 setShowWebView(true)
               }}
               activeOpacity={0.9}
+              hasTVPreferredFocus
             >
               <Animated.View
                 style={[

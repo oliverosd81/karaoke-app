@@ -42,6 +42,13 @@ export const styles = StyleSheet.create({
     position: 'relative',
     overflow: 'visible',
   },
+  buttonFocused: {
+    borderColor: COLORS.neonCyan,
+    shadowColor: COLORS.neonCyan,
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 30,
+    shadowOpacity: 1,
+  },
   buttonGlow: {
     position: 'absolute',
     top: -4,

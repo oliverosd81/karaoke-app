@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import VotingWindow from '../components/VotingWindow'
 import StarRating from '../components/StarRating'
+import BottomNav from '../components/BottomNav'
 import { styles } from './SearchScreen.styles'
 
 export default function SearchScreen({
@@ -15,8 +16,19 @@ export default function SearchScreen({
   const [added, setAdded] = useState(null)
   const [applauding, setApplauding] = useState(false)
   const [myVote, setMyVote] = useState(null)
+  const [activeTab, setActiveTab] = useState('songs')
 
   const isSinging = currentSinger === userName
+
+  // Auto-switch a Vote cuando abre la ventana de votación
+  useEffect(() => {
+    if (votingWindow) setActiveTab('vote')
+  }, [votingWindow])
+
+  // Resetear myVote cuando cambia la canción
+  useEffect(() => {
+    setMyVote(null)
+  }, [currentSinger])
 
   const handleSearch = async (e) => {
     e.preventDefault()
@@ -65,23 +77,16 @@ export default function SearchScreen({
 
   return (
     <div style={styles.container}>
-      {/* Ventana de votación post-canción */}
-      {votingWindow && (
-        <VotingWindow
-          votingWindow={votingWindow}
-          userName={userName}
-          onVote={handleVote}
-        />
-      )}
 
-      {/* Countdown personal */}
+      {/* ── OVERLAYS GLOBALES ── */}
+      {votingWindow && (
+        <VotingWindow votingWindow={votingWindow} userName={userName} onVote={handleVote} />
+      )}
       {countdown && countdown > 0 && (
         <div style={styles.countdownOverlay}>
           <span style={styles.countdownNumber}>{countdown}</span>
         </div>
       )}
-
-      {/* Banner siguiente */}
       {isNext && (
         <div style={styles.nextBanner}>
           <div style={styles.nextBannerContent}>
@@ -94,8 +99,6 @@ export default function SearchScreen({
           <button style={styles.nextBannerClose} onClick={onNextDismiss}>✕</button>
         </div>
       )}
-
-      {/* Banner error cola */}
       {queueError && (
         <div style={styles.errorBanner}>
           <span style={styles.errorIcon}>⚠️</span>
@@ -103,85 +106,158 @@ export default function SearchScreen({
         </div>
       )}
 
-      {/* Resultado última canción */}
-      {lastSongResult && (
-        <div style={styles.resultBanner}>
-          <p style={styles.resultTitle}>🎤 {lastSongResult.singerName}</p>
-          <p style={styles.resultTrack}>{lastSongResult.trackName}</p>
-          <div style={styles.resultStats}>
-            <span style={styles.resultStat}>⭐ {lastSongResult.avgStars > 0 ? lastSongResult.avgStars.toFixed(1) : 'Sin votos'}</span>
-            <span style={styles.resultStat}>👏 {lastSongResult.applauseCount}</span>
-            <span style={styles.resultStat}>🗳️ {lastSongResult.totalVotes} votos</span>
-          </div>
-        </div>
-      )}
+      {/* ── CONTENIDO DE TABS ── */}
+      <div style={styles.content}>
 
-      <div style={styles.header}>
-        <div style={styles.headerTop}>
-          <div>
-            <h2 style={styles.title}>Hola, {userName} 👋</h2>
-            {isSinging ? (
-              <p style={styles.singingBadge}>🎤 ¡Ahora estás cantando!</p>
-            ) : currentSinger ? (
-              <div style={styles.votingRow}>
-                <p style={styles.subtitle}>Cantando: {currentSinger}</p>
-                <StarRating onVote={handleVote} initialValue={myVote || 0} />
+        {/* TAB: SESIÓN */}
+        {activeTab === 'session' && (
+          <div style={styles.tabContent}>
+            <p style={styles.sessionName}>Hola, {userName} 👋</p>
+
+            {currentSinger ? (
+              <div style={styles.nowPlayingCard}>
+                <p style={styles.nowPlayingLabel}>CANTANDO AHORA</p>
+                <p style={styles.nowPlayingSinger}>{currentSinger}</p>
+                {isSinging && <p style={styles.singingBadge}>🎤 ¡Eres tú!</p>}
               </div>
             ) : (
-              <p style={styles.subtitle}>Busca una canción para cantar</p>
+              <div style={styles.noSongCard}>
+                <span style={styles.noSongIcon}>🎙️</span>
+                <p style={styles.noSongText}>Sin canción en curso</p>
+              </div>
+            )}
+
+            {lastSongResult && (
+              <div style={styles.resultBanner}>
+                <p style={styles.resultTitle}>🎤 {lastSongResult.singerName}</p>
+                <p style={styles.resultTrack}>{lastSongResult.trackName}</p>
+                <div style={styles.resultStats}>
+                  <span style={styles.resultStat}>
+                    ⭐ {lastSongResult.avgStars > 0 ? lastSongResult.avgStars.toFixed(1) : 'Sin votos'}
+                  </span>
+                  <span style={styles.resultStat}>👏 {lastSongResult.applauseCount}</span>
+                  <span style={styles.resultStat}>🗳️ {lastSongResult.totalVotes} votos</span>
+                </div>
+              </div>
+            )}
+
+            {isNext && nextTrack && (
+              <div style={styles.nextUpCard}>
+                <p style={styles.nextUpLabel}>A CONTINUACIÓN</p>
+                <p style={styles.nextUpTrack}>{nextTrack.name}</p>
+                <p style={styles.nextUpArtist}>{nextTrack.artist}</p>
+              </div>
             )}
           </div>
-          <button
-            style={{
-              ...styles.applauseButton,
-              transform: applauding ? 'scale(1.3)' : 'scale(1)',
-              transition: 'transform 0.15s ease',
-            }}
-            onClick={handleApplause}
-          >
-            👏
-          </button>
-        </div>
-      </div>
+        )}
 
-      <form onSubmit={handleSearch} style={styles.form}>
-        <input
-          style={styles.input}
-          type="text"
-          placeholder="Buscar canción o artista..."
-          value={query}
-          onChange={e => setQuery(e.target.value)}
-        />
-        <button style={styles.button} type="submit" disabled={loading}>
-          {loading ? '...' : 'Buscar'}
-        </button>
-      </form>
-
-      <div style={styles.results}>
-        {results.map(track => (
-          <div key={track.id} style={styles.trackCard}>
-            <img
-              src={track.album.images[0]?.url}
-              alt={track.name}
-              style={styles.albumArt}
-            />
-            <div style={styles.trackInfo}>
-              <p style={styles.trackName}>{track.name}</p>
-              <p style={styles.trackArtist}>{track.artists.map(a => a.name).join(', ')}</p>
+        {/* TAB: CANCIONES */}
+        {activeTab === 'songs' && (
+          <div style={styles.tabContent}>
+            <form onSubmit={handleSearch} style={styles.form}>
+              <input
+                style={styles.input}
+                type="text"
+                placeholder="Buscar canción o artista..."
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+              />
+              <button style={styles.button} type="submit" disabled={loading}>
+                {loading ? '...' : 'Buscar'}
+              </button>
+            </form>
+            <div style={styles.results}>
+              {results.map(track => (
+                <div key={track.id} style={styles.trackCard}>
+                  <img
+                    src={track.album.images[0]?.url}
+                    alt={track.name}
+                    style={styles.albumArt}
+                  />
+                  <div style={styles.trackInfo}>
+                    <p style={styles.trackName}>{track.name}</p>
+                    <p style={styles.trackArtist}>{track.artists.map(a => a.name).join(', ')}</p>
+                  </div>
+                  <button
+                    style={{
+                      ...styles.addButton,
+                      background: added === track.id
+                        ? '#00fbfb'
+                        : 'linear-gradient(135deg, #ff7cf5, #ff51fa)',
+                      color: added === track.id ? '#005c5c' : '#580058',
+                    }}
+                    onClick={() => handleAddToQueue(track)}
+                    disabled={added === track.id}
+                  >
+                    {added === track.id ? '✓' : '+'}
+                  </button>
+                </div>
+              ))}
             </div>
+          </div>
+        )}
+
+        {/* TAB: VOTAR */}
+        {activeTab === 'vote' && (
+          <div style={styles.voteTabContent}>
+            {isSinging ? (
+              <>
+                <span style={styles.voteIcon}>🎤</span>
+                <p style={styles.singerSelfText}>¡Eso fue tuyo!</p>
+                <p style={styles.singerSelfSub}>El público está valorando tu actuación</p>
+              </>
+            ) : currentSinger ? (
+              <>
+                <p style={styles.voteLabel}>VOTANDO A</p>
+                <p style={styles.voteSinger}>{currentSinger}</p>
+                <div style={styles.starsWrapper}>
+                  <StarRating onVote={handleVote} initialValue={myVote || 0} />
+                </div>
+                {myVote && (
+                  <p style={styles.myVoteConfirm}>Has votado {myVote} ⭐</p>
+                )}
+              </>
+            ) : (
+              <>
+                <span style={styles.voteIcon}>⭐</span>
+                <p style={styles.noVoteText}>Sin canción en curso</p>
+                <p style={styles.noVoteSub}>
+                  El voto se habilita cuando alguien está cantando
+                </p>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* TAB: APLAUDIR */}
+        {activeTab === 'react' && (
+          <div style={styles.reactTabContent}>
+            <p style={styles.reactTitle}>APLAUDIR</p>
             <button
               style={{
-                ...styles.addButton,
-                backgroundColor: added === track.id ? '#158a3e' : '#1db954'
+                ...styles.applauseBig,
+                transform: applauding ? 'scale(0.92)' : 'scale(1)',
+                boxShadow: applauding
+                  ? '0 0 70px rgba(255, 124, 245, 0.9), 0 0 30px rgba(0, 251, 251, 0.4)'
+                  : '0 0 30px rgba(255, 124, 245, 0.25)',
               }}
-              onClick={() => handleAddToQueue(track)}
-              disabled={added === track.id}
+              onClick={handleApplause}
             >
-              {added === track.id ? '✓' : '+'}
+              👏
             </button>
+            <p style={styles.reactHint}>Toca para animar al cantante</p>
           </div>
-        ))}
+        )}
+
       </div>
+
+      {/* ── BOTTOM NAV ── */}
+      <BottomNav
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        hasVoteActivity={!!currentSinger && !isSinging && !myVote}
+        hasVotingWindow={!!votingWindow}
+      />
     </div>
   )
 }

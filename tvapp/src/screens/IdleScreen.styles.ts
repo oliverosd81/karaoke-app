@@ -29,8 +29,8 @@ export const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: FONTS.medium,
-    color: COLORS.primary,
-    textShadowColor: COLORS.primary,
+    color: COLORS.neonCyan,
+    textShadowColor: COLORS.neonCyan,
     textShadowRadius: 8,
   },
   queueContainer: {
@@ -56,7 +56,7 @@ export const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     padding: 24,
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceContainerHigh,
     borderRadius: 20,
     borderWidth: 2,
     shadowColor: COLORS.neonCyan,

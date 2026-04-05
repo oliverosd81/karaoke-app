@@ -13,7 +13,7 @@ export const styles = StyleSheet.create({
     color: COLORS.text,
     fontWeight: 'bold',
     textAlign: 'center',
-    textShadowColor: '#FFD700',
+    textShadowColor: COLORS.neonYellow,
     textShadowRadius: 20,
   },
   list: {
@@ -23,16 +23,16 @@ export const styles = StyleSheet.create({
   rankingItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.surfaceContainer,
     borderRadius: 16,
     padding: 20,
     gap: 16,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
+    borderColor: COLORS.outlineVariant,
   },
   rankingItemTop: {
-    borderColor: 'rgba(255,215,0,0.3)',
-    backgroundColor: 'rgba(255,215,0,0.05)',
+    borderColor: 'rgba(255, 124, 245, 0.35)',
+    backgroundColor: 'rgba(255, 124, 245, 0.06)',
   },
   medal: {
     fontSize: 40,
@@ -62,7 +62,7 @@ export const styles = StyleSheet.create({
   },
   statBox: {
     alignItems: 'center',
-    backgroundColor: 'rgba(255,255,255,0.05)',
+    backgroundColor: 'rgba(255, 255, 255, 0.05)',
     borderRadius: 12,
     padding: 12,
     minWidth: 70,
@@ -78,13 +78,13 @@ export const styles = StyleSheet.create({
     marginTop: 2,
   },
   scoreBox: {
-    backgroundColor: 'rgba(255,215,0,0.1)',
+    backgroundColor: 'rgba(105, 253, 93, 0.1)',
     borderWidth: 1,
-    borderColor: 'rgba(255,215,0,0.3)',
+    borderColor: 'rgba(105, 253, 93, 0.3)',
   },
   scoreValue: {
     fontSize: FONTS.large,
-    color: '#FFD700',
+    color: COLORS.neonYellow,
     fontWeight: 'bold',
   },
   emptyContainer: {
