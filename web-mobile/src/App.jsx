@@ -39,8 +39,13 @@ let socket = null
  */
 export default function App() {
   // ── ESTADO DE SESIÓN ──
-  /** Nombre del usuario tras unirse a la sesión; null mientras no se ha unido. */
-  const [userName, setUserName] = useState(null)
+  /**
+   * Nombre del usuario tras unirse a la sesión.
+   * Se inicializa desde localStorage para recuperar la sesión automáticamente
+   * si el usuario vuelve a la pestaña después de cambiar de app.
+   * null si es la primera vez que entra o si borró la sesión.
+   */
+  const [userName, setUserName] = useState(() => localStorage.getItem('karaoke_username'))
 
   /** Indica si el socket está actualmente conectado al backend. */
   const [connected, setConnected] = useState(false)
@@ -100,7 +105,24 @@ export default function App() {
     socket = io(BACKEND_URL, { transports: ['websocket'] })
 
     // Eventos de conexión básicos
-    socket.on('connect', () => setConnected(true))
+    socket.on('connect', () => {
+      setConnected(true)
+      /**
+       * Re-registrar al usuario automáticamente en cada (re)conexión.
+       * Esto cubre dos casos:
+       *  1. El usuario vuelve a la pestaña después de cambiar de app y el socket
+       *     se había desconectado → Socket.io reconecta y aquí re-emitimos register.
+       *  2. La página se recargó y userName se recuperó de localStorage →
+       *     al conectar por primera vez también registramos sin pasar por JoinScreen.
+       *
+       * Leemos directamente de localStorage (no del estado) para evitar
+       * el problema de closure estático dentro del useEffect.
+       */
+      const storedName = localStorage.getItem('karaoke_username')
+      if (storedName) {
+        socket.emit('register', { role: 'user', name: storedName })
+      }
+    })
     socket.on('disconnect', () => setConnected(false))
 
     // Token de Spotify enviado por el backend para que el cliente pueda buscar canciones
@@ -180,6 +202,8 @@ export default function App() {
    * @param {string} name - Nombre elegido por el usuario (ya sanitizado)
    */
   const handleJoin = (name) => {
+    // Persistir el nombre para recuperar la sesión si el usuario cambia de app
+    localStorage.setItem('karaoke_username', name)
     socket.emit('register', { role: 'user', name })
     setUserName(name)
   }
