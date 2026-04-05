@@ -64,10 +64,13 @@ export const styles = StyleSheet.create({
   /**
    * Contenedor de la lista de canciones.
    * maxHeight evita que la lista empuje el QR fuera del área visible.
+   * maxWidth limita el ancho para que los ítems no queden excesivamente anchos
+   * en pantallas TV de 1080p/4K donde la columna izquierda podría superar 1000px.
    */
   queueContainer: {
     gap: 12,
     maxHeight: 400,
+    maxWidth: 620,
   },
 
   /** Título de la sección "Cola de canciones" con glow cian. */

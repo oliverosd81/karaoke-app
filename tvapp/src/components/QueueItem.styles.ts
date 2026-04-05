@@ -32,18 +32,18 @@ export const styles = StyleSheet.create({
 
   /**
    * Estado de foco (D-pad seleccionado).
-   * Mayor contraste: borde cian completo, fondo más claro, halo exterior y escala ligeramente mayor.
-   * El transform scale (1.015) da sensación de "elevación" del elemento seleccionado.
+   * Mayor contraste: borde cian completo, fondo más claro y escala mayor.
+   * El transform scale (1.03) da sensación de "elevación" del elemento seleccionado.
+   *
+   * NOTA: shadow* solo funciona en iOS. En Android TV / Fire TV se usa `elevation`
+   * para generar la sombra elevada que da sensación de foco.
    */
   queueItemFocused: {
     backgroundColor: COLORS.surfaceContainerHighest,
     borderColor: COLORS.neonCyan,
-    borderWidth: 2,
-    shadowColor: COLORS.neonCyan,
-    shadowOffset: { width: 0, height: 0 },
-    shadowRadius: 18,
-    shadowOpacity: 0.6,
-    transform: [{ scale: 1.015 }], // Ligero zoom para feedback de selección
+    borderWidth: 3,
+    elevation: 12,                 // Sombra en Android TV / Fire TV
+    transform: [{ scale: 1.03 }], // Zoom más notorio para feedback de selección
   },
 
   // ── INDICADOR DE POSICIÓN ─────────────────────────────────────────────────────
@@ -65,11 +65,12 @@ export const styles = StyleSheet.create({
 
   /**
    * Variante de foco del índice.
-   * Cambia a cian cuando el ítem está seleccionado (coherente con el borde del ítem).
+   * Cambia a cian sólido cuando el ítem está seleccionado para mayor visibilidad.
    */
   queueIndexNeonFocused: {
-    backgroundColor: 'rgba(0, 251, 251, 0.2)', // Cian translúcido
+    backgroundColor: 'rgba(0, 251, 251, 0.35)', // Cian más opaco — más visible al enfocar
     borderColor: COLORS.neonCyan,
+    borderWidth: 2,
   },
 
   /** Número de posición en rosa neón. */

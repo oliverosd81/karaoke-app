@@ -86,14 +86,16 @@ export const styles = StyleSheet.create({
 
   /**
    * Estado de foco del botón (cuando el D-pad del Fire TV lo selecciona).
-   * Cambia el borde a cian y añade un halo cian brillante.
+   * Cambia el fondo y borde a cian para máxima visibilidad en Android TV.
+   *
+   * NOTA: shadow* solo funciona en iOS. En Android TV / Fire TV se usan
+   * borderColor + backgroundColor + elevation para el efecto de foco.
    */
   buttonFocused: {
+    backgroundColor: COLORS.neonCyan,
     borderColor: COLORS.neonCyan,
-    shadowColor: COLORS.neonCyan,
-    shadowOffset: { width: 0, height: 0 },
-    shadowRadius: 30,
-    shadowOpacity: 1,
+    elevation: 16,                 // Sombra en Android TV / Fire TV
+    transform: [{ scale: 1.05 }], // Zoom para feedback visual claro
   },
 
   /**
