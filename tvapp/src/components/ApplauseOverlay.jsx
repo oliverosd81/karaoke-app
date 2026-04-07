@@ -21,11 +21,16 @@
  * Todos los efectos son autolimpiantes: cada elemento se elimina del estado
  * cuando su animación termina, evitando acumulación de elementos en memoria.
  *
+ * Optimización de rendimiento:
+ *  - Se usa useReducer en lugar de 3 useState separados. Esto garantiza que el
+ *    evento `clap_burst` cause un único re-render (en React 17, los setState
+ *    fuera de eventos React no se batchean automáticamente — useReducer sí).
+ *
  * IMPORTANTE: pointerEvents="none" asegura que el overlay no intercepte
  * ninguna interacción del usuario ni del mando Fire TV.
  */
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useReducer, useEffect, useRef } from 'react'
 import { View, Text, Animated, Dimensions } from 'react-native'
 import { COLORS } from '../utils/constants'
 import { getSocket } from '../services/socket'
@@ -57,6 +62,37 @@ const POSITIONS = [
   SCREEN_WIDTH * 0.5 - 40,   // Centro (ajuste -40 para centrar el emoji)
   SCREEN_WIDTH * 0.85 - 80,  // Zona derecha (ajuste -80 para que no se corte)
 ]
+
+// ── REDUCER ────────────────────────────────────────────────────────────────────
+
+/**
+ * Estado inicial del overlay. Tres arrays independientes para cada tipo de efecto.
+ */
+const initialState = { emojis: [], sparkles: [], celebrations: [] }
+
+/**
+ * Reducer que gestiona todos los efectos del overlay en un único estado.
+ * Garantiza que `clap_burst` cause un solo re-render en lugar de 2-3 al usar
+ * múltiples useState separados en handlers de socket (no batched en React 17).
+ */
+function overlayReducer(state, action) {
+  switch (action.type) {
+    case 'BURST':
+      return {
+        emojis:        [...state.emojis,        ...action.emojis],
+        sparkles:      [...state.sparkles,      ...action.sparkles],
+        celebrations:  [...state.celebrations,  ...action.celebrations],
+      }
+    case 'REMOVE_EMOJI':
+      return { ...state, emojis: state.emojis.filter(e => e.id !== action.id) }
+    case 'REMOVE_SPARKLE':
+      return { ...state, sparkles: state.sparkles.filter(s => s.id !== action.id) }
+    case 'REMOVE_CELEBRATION':
+      return { ...state, celebrations: state.celebrations.filter(c => c.id !== action.id) }
+    default:
+      return state
+  }
+}
 
 // ── SUBCOMPONENTE: SPARKLE ────────────────────────────────────────────────────
 
@@ -90,41 +126,15 @@ const Sparkle = ({ id, startX, startY, color, onDone }) => {
       toValue: 1,
       duration,
       useNativeDriver: true,
-    }).start(() => onDone(id)) // Notificar al padre para eliminar del array
+    }).start(() => onDone(id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Interpolaciones derivadas del progreso unificado
-
-  /** Movimiento vertical: 0 → endY (ascenso). */
-  const translateY = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, endY],
-  })
-
-  /** Movimiento horizontal: 0 → endX (deriva aleatoria). */
-  const translateX = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, endX],
-  })
-
-  /** Escala: aparece rápido (0→1 en 20%), se mantiene y desaparece al final. */
-  const scale = progress.interpolate({
-    inputRange: [0, 0.2, 0.7, 1],
-    outputRange: [0, 1, 1, 0],
-  })
-
-  /** Opacidad: aparece en el 10%, se mantiene hasta el 60%, luego fade-out. */
-  const opacity = progress.interpolate({
-    inputRange: [0, 0.1, 0.6, 1],
-    outputRange: [0, 1, 1, 0],
-  })
-
-  /** Rotación completa de 360° durante toda la animación. */
-  const rotate = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  })
+  const translateY = progress.interpolate({ inputRange: [0, 1], outputRange: [0, endY] })
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [0, endX] })
+  const scale      = progress.interpolate({ inputRange: [0, 0.2, 0.7, 1], outputRange: [0, 1, 1, 0] })
+  const opacity    = progress.interpolate({ inputRange: [0, 0.1, 0.6, 1], outputRange: [0, 1, 1, 0] })
+  const rotate     = progress.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] })
 
   return (
     <Animated.View
@@ -164,48 +174,22 @@ const Sparkle = ({ id, startX, startY, color, onDone }) => {
  * @param {string|number} id - Identificador único
  */
 const CelebrationEmoji = ({ emoji, positionX, delay, onDone, id }) => {
-  /** Escala: 0 (invisible) → 1 (tamaño completo). Spring elástico. */
-  const scale = useRef(new Animated.Value(0)).current
-
-  /** Opacidad: 0 → 1 → 0 a lo largo de la secuencia. */
+  const scale   = useRef(new Animated.Value(0)).current
   const opacity = useRef(new Animated.Value(0)).current
 
   useEffect(() => {
     Animated.sequence([
-      Animated.delay(delay), // Stagger: esperar antes de mostrar
-
-      // Aparición: spring + fade-in simultáneos
+      Animated.delay(delay),
       Animated.parallel([
-        Animated.spring(scale, {
-          toValue: 1,
-          friction: 4,   // Fricción baja = rebote pronunciado
-          tension: 80,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 1,
-          duration: 150,
-          useNativeDriver: true,
-        }),
+        Animated.spring(scale, { toValue: 1, friction: 4, tension: 80, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 1, duration: 150, useNativeDriver: true }),
       ]),
-
-      // Pausa en pantalla
       Animated.delay(800),
-
-      // Desaparición: scale + fade-out simultáneos
       Animated.parallel([
-        Animated.timing(scale, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: 300,
-          useNativeDriver: true,
-        }),
+        Animated.timing(scale,   { toValue: 0, duration: 300, useNativeDriver: true }),
+        Animated.timing(opacity, { toValue: 0, duration: 300, useNativeDriver: true }),
       ]),
-    ]).start(() => onDone(id)) // Notificar al padre al terminar
+    ]).start(() => onDone(id))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -213,11 +197,7 @@ const CelebrationEmoji = ({ emoji, positionX, delay, onDone, id }) => {
     <Animated.View
       style={[
         styles.celebrationEmoji,
-        {
-          left: positionX,
-          transform: [{ scale }],
-          opacity,
-        },
+        { left: positionX, transform: [{ scale }], opacity },
       ]}
     >
       <Text style={styles.celebrationText}>{emoji}</Text>
@@ -233,20 +213,12 @@ const CelebrationEmoji = ({ emoji, positionX, delay, onDone, id }) => {
  * Emoji de aplauso (👏) que flota desde la parte inferior hacia arriba
  * con un movimiento sinusoidal horizontal (vaivén izquierda-derecha).
  *
- * Trayectoria vertical: 0 → -70% de la altura de pantalla.
- * Vaivén horizontal: 0 → +20 → 0 → -20 → 0 (movimiento suave de balanceo).
- * Escala: aparece grande (1.4x) y se normaliza rápidamente al 100%.
- * Opacidad: aparece en el 5% y desaparece en el 100% de la trayectoria.
- *
  * @param {string|number} id - Identificador único
  * @param {number} startX - Posición X de inicio (px desde la izquierda)
  * @param {function} onDone - Callback al terminar la animación
  */
 const ApplauseEmoji = ({ id, startX, onDone }) => {
-  /** Progreso unificado (0 → 1) que controla el movimiento. */
   const progress = useRef(new Animated.Value(0)).current
-
-  /** Duración aleatoria entre 2500ms y 3300ms para variedad visual. */
   const duration = 2500 + Math.random() * 800
 
   useEffect(() => {
@@ -258,29 +230,10 @@ const ApplauseEmoji = ({ id, startX, onDone }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  /** Ascenso vertical hasta el 70% de la altura de pantalla. */
-  const translateY = progress.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -SCREEN_HEIGHT * 0.7],
-  })
-
-  /** Vaivén horizontal sinusoidal (4 oscilaciones durante el ascenso). */
-  const translateX = progress.interpolate({
-    inputRange: [0, 0.25, 0.5, 0.75, 1],
-    outputRange: [0, 20, 0, -20, 0],
-  })
-
-  /** Fade-in rápido y fade-out gradual en la segunda mitad del recorrido. */
-  const opacity = progress.interpolate({
-    inputRange: [0, 0.05, 0.5, 1],
-    outputRange: [0, 1, 1, 0],
-  })
-
-  /** Aparece grande (1.4x), se normaliza rápido y se mantiene estable. */
-  const scale = progress.interpolate({
-    inputRange: [0, 0.08, 0.15, 1],
-    outputRange: [0.5, 1.4, 1, 1],
-  })
+  const translateY = progress.interpolate({ inputRange: [0, 1],               outputRange: [0, -SCREEN_HEIGHT * 0.7] })
+  const translateX = progress.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, 20, 0, -20, 0] })
+  const opacity    = progress.interpolate({ inputRange: [0, 0.05, 0.5, 1],    outputRange: [0, 1, 1, 0] })
+  const scale      = progress.interpolate({ inputRange: [0, 0.08, 0.15, 1],   outputRange: [0.5, 1.4, 1, 1] })
 
   return (
     <Animated.View
@@ -310,16 +263,8 @@ const ApplauseEmoji = ({ id, startX, onDone }) => {
  * Colores disponibles para los sparkles (selección aleatoria por partícula).
  */
 export default function ApplauseOverlay() {
-  // ── ESTADO ──────────────────────────────────────────────────────────────────
-
-  /** Array de emojis 👏 activos: [{ id, startX }]. */
-  const [emojis, setEmojis] = useState([])
-
-  /** Array de emojis de celebración activos: [{ id, emoji, positionX, delay }]. */
-  const [celebrations, setCelebrations] = useState([])
-
-  /** Array de sparkles activos: [{ id, startX, startY, color }]. */
-  const [sparkles, setSparkles] = useState([])
+  const [state, dispatch] = useReducer(overlayReducer, initialState)
+  const { emojis, sparkles, celebrations } = state
 
   // ── SUSCRIPCIÓN AL SOCKET ─────────────────────────────────────────────────────
 
@@ -329,49 +274,42 @@ export default function ApplauseOverlay() {
    *   - count: número total de aplausos en la ventana de batching (150ms)
    *   - users: objeto { userName: count } con aplausos por usuario
    *
-   * Lógica de intensidad:
-   *   - Si hay un "heavyUser" (≥5 aplausos): lanza emojis de celebración
-   *   - Siempre: lanza emojis 👏 (hasta 8) y sparkles de colores (hasta 6)
+   * Un único dispatch('BURST') causa un solo re-render, a diferencia de
+   * llamar setEmojis + setSparkles + setCelebrations por separado.
    */
   useEffect(() => {
     const socket = getSocket()
     if (!socket) return
 
     socket.on('clap_burst', ({ count, users }) => {
-      // Detectar si algún usuario aplaudió 5 o más veces en la ventana
       const heavyUser = Object.entries(users).find(([_, c]) => c >= 5)
 
-      if (heavyUser) {
-        // Celebración especial: 3 emojis grandes en posiciones fijas con stagger
-        const emojisToShow = getRandomEmojis()
-        const newCelebrations = emojisToShow.map((emoji, i) => ({
-          id: Date.now() + i + Math.random(),
-          emoji,
-          positionX: POSITIONS[i],
-          delay: i * 120, // 0ms, 120ms, 240ms — stagger de aparición
-        }))
-        setCelebrations(prev => [...prev, ...newCelebrations])
-      }
+      const newCelebrations = heavyUser
+        ? getRandomEmojis().map((emoji, i) => ({
+            id: Date.now() + i + Math.random(),
+            emoji,
+            positionX: POSITIONS[i],
+            delay: i * 120,
+          }))
+        : []
 
-      // Emojis 👏 flotantes (limitados a 8 para no saturar la pantalla)
       const clapCount = Math.min(count, 8)
       const newEmojis = Array.from({ length: clapCount }, (_, i) => ({
         id: Date.now() + i + Math.random(),
-        startX: 40 + Math.random() * (SCREEN_WIDTH - 100), // Posición X aleatoria
+        startX: 40 + Math.random() * (SCREEN_WIDTH - 100),
       }))
 
-      // Sparkles de colores (2 por aplauso, máximo 6)
       const sparkleCount = Math.min(count * 2, 6)
       const colors = [COLORS.primary, COLORS.accent, COLORS.accentLight, '#FFE66D', '#FF6B6B']
       const newSparkles = Array.from({ length: sparkleCount }, (_, i) => ({
-        id: Date.now() + i + Math.random() + 1000, // +1000 para evitar colisión de IDs con emojis
+        id: Date.now() + i + Math.random() + 1000,
         startX: 50 + Math.random() * (SCREEN_WIDTH - 100),
-        startY: SCREEN_HEIGHT - 100, // Nacen en la parte inferior de la pantalla
+        startY: SCREEN_HEIGHT - 100,
         color: colors[Math.floor(Math.random() * colors.length)],
       }))
 
-      setEmojis(prev => [...prev, ...newEmojis])
-      setSparkles(prev => [...prev, ...newSparkles])
+      // Un único dispatch → un único re-render (vs. 2-3 con useState separados)
+      dispatch({ type: 'BURST', emojis: newEmojis, sparkles: newSparkles, celebrations: newCelebrations })
     })
 
     return () => socket.off('clap_burst')
@@ -380,22 +318,14 @@ export default function ApplauseOverlay() {
 
   // ── MANEJADORES DE LIMPIEZA ───────────────────────────────────────────────────
 
-  /** Elimina un emoji 👏 del estado al terminar su animación. */
-  const handleEmojiDone = (id) => setEmojis(prev => prev.filter(e => e.id !== id))
-
-  /** Elimina un emoji de celebración del estado al terminar su animación. */
-  const handleCelebrationDone = (id) => setCelebrations(prev => prev.filter(c => c.id !== id))
-
-  /** Elimina un sparkle del estado al terminar su animación. */
-  const handleSparkleDone = (id) => setSparkles(prev => prev.filter(s => s.id !== id))
+  const handleEmojiDone       = (id) => dispatch({ type: 'REMOVE_EMOJI',       id })
+  const handleCelebrationDone = (id) => dispatch({ type: 'REMOVE_CELEBRATION', id })
+  const handleSparkleDone     = (id) => dispatch({ type: 'REMOVE_SPARKLE',     id })
 
   // ── RENDER ────────────────────────────────────────────────────────────────────
 
   return (
-    // pointerEvents="none": el overlay es puramente visual, no bloquea interacciones
     <View style={styles.container} pointerEvents="none">
-
-      {/* Sparkles de colores ascendentes */}
       {sparkles.map(sparkle => (
         <Sparkle
           key={sparkle.id}
@@ -406,8 +336,6 @@ export default function ApplauseOverlay() {
           onDone={handleSparkleDone}
         />
       ))}
-
-      {/* Emojis 👏 flotantes con vaivén */}
       {emojis.map(emoji => (
         <ApplauseEmoji
           key={emoji.id}
@@ -416,8 +344,6 @@ export default function ApplauseOverlay() {
           onDone={handleEmojiDone}
         />
       ))}
-
-      {/* Emojis grandes de celebración (solo con heavyUser) */}
       {celebrations.map(c => (
         <CelebrationEmoji
           key={c.id}

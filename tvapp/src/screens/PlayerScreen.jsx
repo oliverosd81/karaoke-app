@@ -14,9 +14,19 @@
  *  - Aplica un offset de +800ms (LYRICS_OFFSET) para que la letra aparezca ligeramente
  *    antes de que el cantante necesite cantarla.
  *  - Hace scroll automático al centro de la línea activa mediante FlatList.scrollToIndex.
+ *
+ * Optimizaciones de rendimiento:
+ *  - La barra de progreso está extraída en <ProgressBar> con su propio listener de socket,
+ *    evitando que PlayerScreen re-renderice cada segundo.
+ *  - `progress_update` solo llama setCurrentLine cuando el índice de la línea cambia,
+ *    reduciendo re-renders de ~60/min a ~1 cada pocos segundos.
+ *  - LyricLine está memoizado con React.memo: solo re-renderiza las 3 líneas afectadas
+ *    por el cambio (activa, anterior y siguiente).
+ *  - renderLyricLine está memoizado con useCallback para estabilizar la referencia
+ *    entre renders de la FlatList.
  */
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useCallback, memo } from 'react'
 import { View, Text, Image, FlatList, Animated } from 'react-native'
 import { styles } from './PlayerScreen.styles'
 import { getSocket } from '../services/socket'
@@ -25,6 +35,7 @@ import ApplauseOverlay from '../components/ApplauseOverlay'
 import NextUpBanner from '../components/NextUpBanner'
 import NeonBackground from '../components/NeonBackground'
 import CountdownOverlay from '../components/CountdownOverlay'
+import ProgressBar from '../components/ProgressBar'
 
 // ── CONSTANTES ────────────────────────────────────────────────────────────────
 
@@ -32,7 +43,36 @@ import CountdownOverlay from '../components/CountdownOverlay'
  * Adelanto en milisegundos aplicado al progreso para determinar la línea activa.
  * Con 800ms la letra aparece un poco antes, dando tiempo al cantante de prepararse.
  */
-const LYRICS_OFFSET = 800 // adelantar 800ms
+const LYRICS_OFFSET = 800
+
+// ── SUBCOMPONENTE: LÍNEA DE LETRA ─────────────────────────────────────────────
+
+/**
+ * LyricLine
+ *
+ * Renderiza una línea de letra con estilos diferenciados según su posición
+ * respecto a la línea activa. Memoizado con React.memo para que solo re-renderice
+ * cuando alguna de sus props cambia — en la práctica, solo las 3 líneas adyacentes
+ * al cambio (activa, anterior, siguiente) se re-renderizan por cada avance de letra.
+ */
+const LyricLine = memo(({ item, index, currentLine }) => {
+  const isActive = index === currentLine
+  const isPrev   = index === currentLine - 1
+  const isNext   = index === currentLine + 1
+
+  return (
+    <Text
+      style={[
+        styles.lyricLine,
+        isActive && styles.lyricActive,
+        isPrev   && styles.lyricPrev,
+        isNext   && styles.lyricNext,
+      ]}
+    >
+      {item.text}
+    </Text>
+  )
+})
 
 // ── COMPONENTE PRINCIPAL ──────────────────────────────────────────────────────
 
@@ -55,9 +95,6 @@ export default function PlayerScreen() {
   /** Índice de la línea de letra actualmente activa (resaltada). */
   const [currentLine, setCurrentLine] = useState(0)
 
-  /** Progreso actual de la canción en milisegundos (para la barra y el tiempo). */
-  const [progress, setProgress] = useState(0)
-
   // ── REFS ─────────────────────────────────────────────────────────────────────
 
   /** Referencia a la FlatList de letras para controlar el scroll programáticamente. */
@@ -65,79 +102,41 @@ export default function PlayerScreen() {
 
   /**
    * Copia de referencia del array de letras.
-   * Usada en `updateCurrentLine` para evitar capturar un closure stale del estado.
+   * Usada en el handler de progress_update para evitar closure stale del estado.
    */
   const lyricsRef = useRef([])
 
   /**
-   * Copia de referencia del progreso actual.
-   * Permite leer el progreso más reciente sin depender del ciclo de re-render.
+   * Copia de referencia del índice de línea activa.
+   * Permite comparar sin re-render para saber si el índice cambió realmente.
    */
-  const progressRef = useRef(0)
+  const currentLineRef = useRef(0)
 
   // ── VALORES ANIMADOS ─────────────────────────────────────────────────────────
 
   /**
    * Valor animado para el glow de la portada del álbum (0 → mínimo, 1 → máximo).
-   * Usa useNativeDriver: false porque anima shadowOpacity.
+   * Usa useNativeDriver: false porque anima shadowOpacity (propiedad no soportada
+   * por el native driver — solo transform y opacity están soportadas).
    */
   const albumGlow = useRef(new Animated.Value(0)).current
-
-  /**
-   * Valor animado para el glow de la barra de progreso.
-   * Reservado para animación futura (actualmente interpolado pero no diferenciado en UI).
-   * Usa useNativeDriver: false porque anima shadowOpacity.
-   */
-  const progressGlow = useRef(new Animated.Value(0)).current
 
   // ── EFECTOS DE ANIMACIÓN ──────────────────────────────────────────────────────
 
   /**
-   * Inicia loops de glow al montar el componente:
-   * - albumAnimation: ciclo de 4s → opacidad del halo rosa de la portada
-   * - progressAnimation: ciclo de 3s → opacidad del glow de la barra de progreso
-   * Ambas usan useNativeDriver: false (propiedades de sombra).
+   * Inicia el loop de glow de la portada al montar el componente.
+   * Ciclo de 4s (2s subida + 2s bajada) → pulso suave del halo rosa.
    */
   useEffect(() => {
     const albumAnimation = Animated.loop(
       Animated.sequence([
-        Animated.timing(albumGlow, {
-          toValue: 1,
-          duration: 2000,
-          useNativeDriver: false,
-        }),
-        Animated.timing(albumGlow, {
-          toValue: 0,
-          duration: 2000,
-          useNativeDriver: false,
-        }),
+        Animated.timing(albumGlow, { toValue: 1, duration: 2000, useNativeDriver: false }),
+        Animated.timing(albumGlow, { toValue: 0, duration: 2000, useNativeDriver: false }),
       ])
     )
-
-    const progressAnimation = Animated.loop(
-      Animated.sequence([
-        Animated.timing(progressGlow, {
-          toValue: 1,
-          duration: 1500,
-          useNativeDriver: false,
-        }),
-        Animated.timing(progressGlow, {
-          toValue: 0,
-          duration: 1500,
-          useNativeDriver: false,
-        }),
-      ])
-    )
-
     albumAnimation.start()
-    progressAnimation.start()
-
-    // Limpiar animaciones al desmontar
-    return () => {
-      albumAnimation.stop()
-      progressAnimation.stop()
-    }
-  }, [albumGlow, progressGlow])
+    return () => albumAnimation.stop()
+  }, [albumGlow])
 
   // ── EFECTOS DE DATOS / SOCKET ─────────────────────────────────────────────────
 
@@ -145,10 +144,11 @@ export default function PlayerScreen() {
    * Suscribe el componente a los eventos Socket.io relevantes:
    *
    * `track_update`: nueva canción detectada. Actualiza estado, fetch de letras,
-   *   reinicia la línea activa y el progreso.
+   *   reinicia la línea activa.
    *
-   * `progress_update`: progreso actual de la canción (~1s). Actualiza la barra
-   *   y recalcula la línea activa de la letra.
+   * `progress_update`: progreso actual (~1s). Solo llama setCurrentLine si el
+   *   índice de la línea activa cambió realmente (evita re-renders innecesarios).
+   *   La barra de progreso la gestiona <ProgressBar> de forma independiente.
    *
    * Al montar, solicita la canción actual con un pequeño delay (300ms) para
    * dar tiempo al socket a establecerse antes de emitir.
@@ -159,30 +159,43 @@ export default function PlayerScreen() {
 
     socket.on('track_update', async (newTrack) => {
       setTrack(newTrack)
-      setProgress(newTrack.progress_ms)
-      progressRef.current = newTrack.progress_ms
+      currentLineRef.current = 0
+      setCurrentLine(0)
 
-      // Obtener letras sincronizadas de LRCLIB para la nueva canción
       const fetchedLyrics = await getLyrics(
         newTrack.name,
         newTrack.artist,
         newTrack.album,
         newTrack.duration_ms
       )
-
-      // Actualizar tanto el ref (para uso sincrónico) como el estado (para render)
       lyricsRef.current = fetchedLyrics || []
       setLyrics(fetchedLyrics || [])
-      setCurrentLine(0)
     })
 
     socket.on('progress_update', ({ progress_ms }) => {
-      setProgress(progress_ms)
-      progressRef.current = progress_ms
-      updateCurrentLine(progress_ms) // Recalcular línea activa con el nuevo progreso
+      const lines = lyricsRef.current
+      if (!lines.length) return
+
+      // Adelantar el progreso para que la letra aparezca antes
+      const adjustedProgress = progress_ms + LYRICS_OFFSET
+      let idx = 0
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i].time <= adjustedProgress) idx = i
+        else break
+      }
+
+      // Solo actualizar estado (y disparar re-render) si la línea realmente cambió
+      if (idx !== currentLineRef.current) {
+        currentLineRef.current = idx
+        setCurrentLine(idx)
+        flatListRef.current?.scrollToIndex({
+          index: idx,
+          animated: true,
+          viewPosition: 0.5,
+        })
+      }
     })
 
-    // Solicitar la canción actual después de un pequeño delay para evitar race condition
     const timer = setTimeout(() => {
       socket.emit('request_current_track')
     }, 300)
@@ -194,50 +207,16 @@ export default function PlayerScreen() {
     }
   }, [])
 
-  // ── FUNCIONES AUXILIARES ──────────────────────────────────────────────────────
+  // ── RENDER HELPERS ────────────────────────────────────────────────────────────
 
   /**
-   * Calcula y actualiza la línea de letra activa según el progreso de la canción.
-   * Aplica LYRICS_OFFSET al progreso para adelantar la línea y da tiempo al cantante.
-   * Hace scroll automático al centro de la línea activa en la FlatList.
-   *
-   * @param {number} progress_ms - Progreso actual de la canción en milisegundos
+   * Renderiza una línea de letra. Memoizado con useCallback para que la FlatList
+   * no reciba una nueva referencia de función en cada render, lo que invalidaría
+   * su optimización interna de items.
    */
-  const updateCurrentLine = (progress_ms) => {
-    const lines = lyricsRef.current
-    if (!lines.length) return
-
-    // Adelantar el progreso para que la letra aparezca antes
-    const adjustedProgress = progress_ms + LYRICS_OFFSET
-
-    // Encontrar la última línea cuyo timestamp ya ha pasado
-    let idx = 0
-    for (let i = 0; i < lines.length; i++) {
-      if (lines[i].time <= adjustedProgress) idx = i
-      else break
-    }
-
-    setCurrentLine(idx)
-
-    // Scroll automático: centra la línea activa verticalmente en la lista
-    flatListRef.current?.scrollToIndex({
-      index: idx,
-      animated: true,
-      viewPosition: 0.5, // 0.5 = centrar la línea en el viewport
-    })
-  }
-
-  /**
-   * Convierte milisegundos a formato M:SS para mostrar en la barra de progreso.
-   *
-   * @param {number} ms - Tiempo en milisegundos
-   * @returns {string} Tiempo formateado (ej: "3:45")
-   */
-  const formatTime = (ms) => {
-    const s = Math.floor(ms / 1000)
-    const m = Math.floor(s / 60)
-    return `${m}:${String(s % 60).padStart(2, '0')}`
-  }
+  const renderLyricLine = useCallback(({ item, index }) => (
+    <LyricLine item={item} index={index} currentLine={currentLine} />
+  ), [currentLine])
 
   // ── INTERPOLACIONES ANIMADAS ──────────────────────────────────────────────────
 
@@ -249,47 +228,6 @@ export default function PlayerScreen() {
     inputRange: [0, 1],
     outputRange: [0.3, 0.8],
   })
-
-  /**
-   * Interpola progressGlow (0-1) a shadowOpacity (0.4-1).
-   * Disponible para animar el glow de la barra de progreso.
-   */
-  const progressShadowOpacity = progressGlow.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.4, 1],
-  })
-
-  // ── RENDER HELPERS ────────────────────────────────────────────────────────────
-
-  /**
-   * Renderiza una línea de letra con estilos diferenciados según su posición
-   * relativa a la línea activa:
-   * - lyricActive: línea actual (más grande, blanca, con glow cian)
-   * - lyricPrev: línea anterior (tamaño intermedio, gris)
-   * - lyricNext: línea siguiente (tamaño intermedio, gris)
-   * - lyricLine (base): resto de líneas (pequeñas, opacas)
-   *
-   * @param {object} item - Objeto de línea { time, text }
-   * @param {number} index - Índice en el array de letras
-   */
-  const renderLyricLine = ({ item, index }) => {
-    const isActive = index === currentLine
-    const isPrev = index === currentLine - 1
-    const isNext = index === currentLine + 1
-
-    return (
-      <Text
-        style={[
-          styles.lyricLine,
-          isActive && styles.lyricActive,
-          isPrev && styles.lyricPrev,
-          isNext && styles.lyricNext,
-        ]}
-      >
-        {item.text}
-      </Text>
-    )
-  }
 
   // ── ESTADO DE CARGA ───────────────────────────────────────────────────────────
 
@@ -308,9 +246,6 @@ export default function PlayerScreen() {
     )
   }
 
-  /** Porcentaje de progreso de la canción (0-100) para el ancho de la barra de progreso. */
-  const progressPercent = track ? (progress / track.duration_ms) * 100 : 0
-
   // ── RENDER PRINCIPAL ──────────────────────────────────────────────────────────
 
   return (
@@ -324,9 +259,7 @@ export default function PlayerScreen() {
           <Animated.View
             style={[
               styles.albumContainer,
-              {
-                shadowOpacity: albumShadowOpacity,
-              },
+              { shadowOpacity: albumShadowOpacity },
             ]}
           >
             {track.image && (
@@ -338,23 +271,16 @@ export default function PlayerScreen() {
           <Text style={styles.trackName} numberOfLines={2}>{track.name}</Text>
           <Text style={styles.artistName} numberOfLines={1}>{track.artist}</Text>
 
-          {/* ── BARRA DE PROGRESO ── */}
-          <View style={styles.progressContainer}>
-            <View style={styles.progressBar}>
-              {/* Relleno dinámico: ancho en % calculado desde progressPercent */}
-              <Animated.View
-                style={[
-                  styles.progressFill,
-                  { width: `${progressPercent}%` },
-                ]}
-              />
-            </View>
-            {/* Tiempos: progreso actual a la izquierda, duración total a la derecha */}
-            <View style={styles.timeRow}>
-              <Text style={styles.timeText}>{formatTime(progress)}</Text>
-              <Text style={styles.timeText}>{formatTime(track.duration_ms)}</Text>
-            </View>
-          </View>
+          {/*
+            Barra de progreso aislada en su propio componente.
+            key={track.id} garantiza que se recrea (y resetea) al cambiar canción.
+            Gestiona su propio listener de progress_update → no afecta a PlayerScreen.
+          */}
+          <ProgressBar
+            key={track.id}
+            durationMs={track.duration_ms}
+            initialProgress={track.progress_ms}
+          />
         </View>
 
         {/* ── ÁREA DERECHA: LETRA SINCRONIZADA ── */}
