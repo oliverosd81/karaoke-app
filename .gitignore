@@ -33,3 +33,7 @@ Thumbs.db
 # Configuraciones locales de editores (Ej: VS Code)
 .vscode/
 .idea/
+
+# Otros archivos temporales
+CLAUDE.md
+.claude
