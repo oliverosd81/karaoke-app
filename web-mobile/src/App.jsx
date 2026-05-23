@@ -99,6 +99,13 @@ export default function App() {
    */
   const [lastSongResult, setLastSongResult] = useState(null)
 
+  /**
+   * Cola actual de canciones pendientes con el nombre del usuario que la pidió.
+   * Formato: [{ name, track: { id, name, artist, image, duration_ms } }, ...]
+   * Sincronizada con el evento `queue_updated` del backend.
+   */
+  const [queue, setQueue] = useState([])
+
   // ── EFECTOS: CONEXIÓN Y EVENTOS SOCKET ──
   useEffect(() => {
     // Crear la conexión forzando transporte WebSocket (evita polling HTTP)
@@ -189,6 +196,11 @@ export default function App() {
       setTimeout(() => setLastSongResult(null), 8000)
     })
 
+    // Cola actualizada por el backend (al añadir, quitar o avanzar canciones)
+    socket.on('queue_updated', ({ queue }) => {
+      setQueue(queue || [])
+    })
+
     // Limpiar la conexión al desmontar el componente (HMR / cierre de pestaña)
     return () => socket?.disconnect()
   }, [])
@@ -241,6 +253,7 @@ export default function App() {
       currentSinger={currentSinger}
       votingWindow={votingWindow}
       lastSongResult={lastSongResult}
+      queue={queue}
       onVote={handleVote}
     />
   )

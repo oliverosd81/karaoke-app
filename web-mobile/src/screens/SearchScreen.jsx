@@ -44,7 +44,7 @@ export default function SearchScreen({
   userName, socket, backendUrl, spotifyToken,
   isNext, nextTrack, onNextDismiss,
   queueError, countdown,
-  currentSinger, votingWindow, lastSongResult, onVote
+  currentSinger, votingWindow, lastSongResult, queue = [], onVote
 }) {
   // ── ESTADO LOCAL ──
 
@@ -268,6 +268,51 @@ export default function SearchScreen({
                 <p style={styles.nextUpArtist}>{nextTrack.artist}</p>
               </div>
             )}
+
+            {/* Cola completa de canciones pendientes con su dueño */}
+            <div style={styles.queueSection}>
+              <p style={styles.queueHeader}>
+                EN COLA{queue.length > 0 ? ` · ${queue.length}` : ''}
+              </p>
+              {queue.length === 0 ? (
+                <div style={styles.queueEmpty}>
+                  <span style={styles.queueEmptyIcon}>🎶</span>
+                  <p style={styles.queueEmptyText}>La cola está vacía</p>
+                  <p style={styles.queueEmptySub}>Añade canciones desde la pestaña Canciones</p>
+                </div>
+              ) : (
+                <div style={styles.queueList}>
+                  {queue.map((item, idx) => {
+                    const isMine = item.name === userName
+                    return (
+                      <div
+                        key={`${item.track.id}-${idx}`}
+                        style={{
+                          ...styles.queueItem,
+                          ...(isMine ? styles.queueItemMine : {}),
+                        }}
+                      >
+                        <span style={styles.queuePosition}>{idx + 1}</span>
+                        {item.track.image && (
+                          <img
+                            src={item.track.image}
+                            alt={item.track.name}
+                            style={styles.queueAlbumArt}
+                          />
+                        )}
+                        <div style={styles.queueTrackInfo}>
+                          <p style={styles.queueTrackName}>{item.track.name}</p>
+                          <p style={styles.queueTrackArtist}>{item.track.artist}</p>
+                          <p style={styles.queueOwner}>
+                            🎤 {item.name}{isMine ? ' (tú)' : ''}
+                          </p>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

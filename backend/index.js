@@ -495,6 +495,7 @@ io.on('connection', (socket) => {
       if (spotifyToken) {
         socket.emit('spotify_token', { token: spotifyToken })
       }
+      socket.emit('queue_updated', { queue: connectedClients.queue })
     }
   })
 

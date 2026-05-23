@@ -289,6 +289,120 @@ export const styles = {
   /** Artista de la pista próxima. */
   nextUpArtist: { color: '#acaab2', fontSize: '0.85rem', margin: 0 },
 
+  // ── TAB SESIÓN: LISTA DE COLA ──
+
+  /** Sección que agrupa el header y la lista de canciones en cola. */
+  queueSection: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    marginTop: '4px',
+  },
+
+  /** Encabezado "EN COLA · N" en mayúsculas con letter-spacing. */
+  queueHeader: {
+    color: '#76747c',
+    fontSize: '0.65rem',
+    fontFamily: "'Space Grotesk', sans-serif",
+    fontWeight: '700',
+    letterSpacing: '0.1em',
+    margin: '4px 4px 0 4px',
+  },
+
+  /** Estado vacío cuando no hay canciones en cola. */
+  queueEmpty: {
+    backgroundColor: '#1f1f27',
+    borderRadius: '12px',
+    padding: '20px',
+    border: '1px dashed #48474e',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '4px',
+  },
+  queueEmptyIcon: { fontSize: '1.6rem' },
+  queueEmptyText: { color: '#acaab2', fontSize: '0.95rem', margin: 0, fontWeight: '600' },
+  queueEmptySub: { color: '#76747c', fontSize: '0.8rem', margin: 0, textAlign: 'center' },
+
+  /** Lista vertical de items de la cola. */
+  queueList: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+  },
+
+  /** Tarjeta individual de una canción en la cola. */
+  queueItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '12px',
+    backgroundColor: '#1f1f27',
+    borderRadius: '12px',
+    padding: '10px 12px',
+    border: '1px solid #48474e',
+  },
+
+  /** Variante destacada cuando la canción es del usuario actual. */
+  queueItemMine: {
+    border: '1px solid rgba(255, 124, 245, 0.45)',
+    boxShadow: '0 0 14px rgba(255, 124, 245, 0.12)',
+  },
+
+  /** Número de posición en la cola (1, 2, 3…). */
+  queuePosition: {
+    color: '#00fbfb',
+    fontFamily: "'Space Grotesk', sans-serif",
+    fontWeight: '700',
+    fontSize: '1.1rem',
+    minWidth: '20px',
+    textAlign: 'center',
+    textShadow: '0 0 8px rgba(0, 251, 251, 0.4)',
+  },
+
+  /** Portada del álbum en el item de cola. */
+  queueAlbumArt: {
+    width: '44px',
+    height: '44px',
+    borderRadius: '6px',
+    objectFit: 'cover',
+    flexShrink: 0,
+  },
+
+  /** Contenedor del texto (nombre, artista, dueño). minWidth: 0 permite ellipsis. */
+  queueTrackInfo: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' },
+
+  /** Nombre de la pista en la cola, truncado si es muy largo. */
+  queueTrackName: {
+    color: '#f3eff9',
+    fontSize: '0.9rem',
+    fontWeight: '600',
+    margin: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+
+  /** Artista de la pista en la cola, truncado. */
+  queueTrackArtist: {
+    color: '#acaab2',
+    fontSize: '0.78rem',
+    margin: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+
+  /** Línea con el nombre del usuario al que pertenece la canción. */
+  queueOwner: {
+    color: '#ff7cf5',
+    fontSize: '0.78rem',
+    margin: '2px 0 0 0',
+    fontWeight: '600',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+
   // ── TAB CANCIONES ──
 
   /** Formulario de búsqueda: input y botón en fila. */

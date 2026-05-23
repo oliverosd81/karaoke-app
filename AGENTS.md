@@ -1,0 +1,226 @@
+# Karaoke onFire — Contexto del proyecto
+
+## Descripción
+App de karaoke para Amazon Fire TV con React Native (react-native-tvos), backend Node.js + Socket.io, y web móvil en React + Vite. Integración con Spotify Connect API y letras sincronizadas via LRCLIB.
+
+## Arquitectura
+
+```
+karaoke-app/
+├── backend/         → Node.js + Express + Socket.io (puerto 3001)
+├── web-mobile/      → React + Vite (puerto 5173)
+└── tvapp/           → React Native (react-native-tvos)
+```
+
+## IPs de desarrollo
+- PC (desarrollo): `192.168.0.23`
+- Fire TV: `192.168.0.16` (cambia con cada reinicio del router)
+- Backend URL en tvapp: `http://192.168.0.23:3001`
+- Web móvil URL en tvapp/IdleScreen: `http://192.168.0.23:5173`
+- Backend URL en web-mobile: `http://192.168.0.23:3001`
+
+## Comandos para levantar el proyecto
+
+```bash
+# Terminal 1 — Backend
+cd backend && npm run dev
+
+# Terminal 2 — Metro (tvapp)
+cd tvapp && npx react-native start --port 8082
+
+# Terminal 3 — Web móvil
+cd web-mobile && npm run dev
+
+# Terminal 4 — Fire TV (ADB)
+adb connect 192.168.0.16:5555
+adb -s 192.168.0.16:5555 reverse tcp:8082 tcp:8082
+adb -s 192.168.0.16:5555 shell am force-stop com.tvapp
+adb -s 192.168.0.16:5555 shell am start -n com.tvapp/.MainActivity -e "RCTDevServerURL" "http://192.168.0.23:8082"
+```
+
+## Notas importantes de desarrollo
+- Siempre usar `--legacy-peer-deps` al instalar paquetes en `tvapp/`
+- Todas las animaciones en tvapp DEBEN usar `useNativeDriver: true`
+- NO mezclar `useNativeDriver: true` y `false` en el mismo componente Animated
+- El emulador Android TV usa `10.0.2.2` en lugar de la IP del PC para el backend
+- `react-native-tvos` se registra como versión `0.83.0-0` — causa conflictos de peer deps con muchos paquetes
+
+## Stack tecnológico
+
+| Capa | Tecnología |
+|------|-----------|
+| TV App | React Native (react-native-tvos fork) |
+| Navegación TV | @react-navigation/native-stack |
+| Web móvil | React + Vite |
+| Backend | Node.js + Express |
+| Real-time | Socket.io |
+| Auth | Spotify OAuth 2.0 |
+| Reproducción | Spotify Connect API (Web API) |
+| Letras | LRCLIB API |
+| QR | react-native-qrcode-svg + react-native-svg |
+| Storage | @react-native-async-storage/async-storage@1.23.1 |
+| HTTP | axios |
+
+## Spotify
+- Client ID en `tvapp/.env` como `SPOTIFY_CLIENT_ID`
+- Client Secret en `backend/.env`
+- Redirect URI: `mykaraokeapp://callback`
+- Requiere Spotify Premium para reproducción
+- El Web Playback SDK NO funciona en WebView de Android — se usa Spotify Connect API
+
+## Features implementados
+
+### TV App (tvapp)
+- Login con Spotify OAuth via WebView
+- Token persistido en AsyncStorage, refresh automático cada 30min
+- Pantalla Idle: cola de canciones, QR, dispositivos Spotify activos
+- Pantalla Player: letras sincronizadas (LRCLIB), album art, barra de progreso
+- Countdown animado (3,2,1) antes de cada canción
+- Aplausos en tiempo real con animaciones (👏 flotantes + sparkles + celebración con 5 aplausos)
+- Banner "A continuación" cuando queda 1 minuto
+- Auto-avance de cola al terminar cada canción
+- Vuelta automática a IdleScreen cuando cola vacía
+- Pantalla activa siempre (FLAG_KEEP_SCREEN_ON)
+- Ranking de sesión (botón menú del mando Fire TV)
+- Overlay de resultado al terminar cada canción
+
+### Web Móvil (web-mobile)
+- Acceso via QR desde la TV
+- Formulario de nombre para unirse
+- Búsqueda de canciones via Spotify API
+- Añadir canciones a la cola (límite 2 por usuario)
+- Botón de aplausos 👏
+- Notificación "te toca pronto" a los 35s
+- Countdown personal antes de cantar
+- Votación con estrellas (1-5) durante la canción
+- Ventana de votación 10s al terminar la canción
+- Mensaje especial para el cantante actual
+- Banner de resultado de la canción anterior
+
+### Backend (backend)
+- Spotify OAuth token exchange y refresh
+- Proxy de Spotify Connect API (play, pause, next, previous, search, devices)
+- Gestión de cola en tiempo real
+- Polling de canción actual cada 1 segundo
+- Batching de aplausos (ventana de 150ms)
+- Notificación al siguiente usuario (35s antes)
+- Banner TV "A continuación" (60s antes)
+- Auto-avance con countdown al terminar canción
+- Sistema de votación por canción (estrellas + aplausos)
+- Ventana de votación de 10s post-canción
+- Cálculo de ranking: 70% estrellas + 30% aplausos normalizados
+- Historial de canciones por cantante en la sesión
+
+## Estructura de archivos relevantes
+
+### tvapp/src/
+```
+screens/
+  IdleScreen.jsx      — Cola + QR + dispositivos Spotify
+  PlayerScreen.jsx    — Letras + info canción + progreso
+  LoginScreen.jsx     — OAuth Spotify via WebView
+  RankingScreen.jsx   — Ranking de la sesión
+
+components/
+  ApplauseOverlay.jsx — Animaciones de aplausos (clap_burst)
+  CountdownOverlay.jsx — Countdown 3,2,1
+  NextUpBanner.jsx    — Banner "A continuación"
+  NeonBackground.jsx  — Fondo con esquinas de color (SIN animaciones)
+  QueueItem.jsx       — Item de cola (React.memo)
+  SongResultOverlay.jsx — Resultado al terminar canción
+
+services/
+  spotify.js          — Token management + API calls
+  socket.js           — Socket.io client
+  lyrics.js           — LRCLIB + parser LRC
+
+utils/
+  constants.js        — COLORS, FONTS, BACKEND_URL, SPOTIFY_CONFIG
+```
+
+### web-mobile/src/
+```
+screens/
+  JoinScreen.jsx      — Formulario de nombre
+  SearchScreen.jsx    — Búsqueda + cola + votación + aplausos
+
+components/
+  StarRating.jsx      — Componente de estrellas interactivo
+  VotingWindow.jsx    — Ventana de votación post-canción
+```
+
+### backend/index.js
+Archivo único con todo el servidor. Estructura principal:
+- Rutas Express: /health, /auth/token, /auth/refresh, /spotify/*
+- sessionData: historial de canciones y votación de la sesión
+- pollCurrentTrack: polling cada 1s, auto-avance, notificaciones
+- Socket.io events: register, applause, vote, add_to_queue, play_with_countdown, request_ranking, request_current_track
+
+## Eventos Socket.io
+
+### TV → Backend
+- `register` { role: 'tv' }
+- `request_current_track`
+- `play_with_countdown` { track, userName }
+- `request_ranking`
+
+### Móvil → Backend
+- `register` { role: 'user', name }
+- `add_to_queue` { name, track }
+- `applause` { name }
+- `vote` { userName, stars }
+
+### Backend → TV
+- `track_update` { ...track, singerName }
+- `progress_update` { progress_ms, is_playing }
+- `queue_updated` { queue }
+- `countdown` { count }
+- `clap_burst` { count, users }
+- `show_next_up` { name, track }
+- `queue_empty`
+- `song_result` { song }
+- `ranking_data` { ranking }
+- `voting_window_open` { singerName, duration }
+- `voting_window_closed`
+
+### Backend → Móvil (específico)
+- `spotify_token` { token }
+- `you_are_next` { track }
+- `countdown_personal` { count }
+- `queue_limit_reached` { message }
+- `queue_add_success` { track }
+
+## Siempre escribir el comentario para hacer el commit y push
+- Yo me encargo de hacer el commit y push, sólo tienes que escribir el comentario de los cambios que estamos aplicando.
+
+## Problemas pendientes (continuar aquí)
+
+### 1. Estrellas no aparecen en el móvil durante la canción
+El evento `track_update` no incluía `singerName`. Fix aplicado en backend:
+```js
+io.emit('track_update', {
+  ...track,
+  singerName: currentSinger?.name || null,
+})
+```
+**Verificar que este fix está aplicado en backend/index.js**
+
+### 2. Siguiente canción empieza antes de que termine el resultado
+El auto-avance no esperaba la ventana de votación (10s) + resultado TV (6s).
+Fix aplicado: delay de 17s antes del countdown del auto-avance.
+**Verificar que este fix está aplicado en backend/index.js en pollCurrentTrack**
+
+### 3. Pendiente de pruebas completas
+- Verificar votación con estrellas en móvil durante canción
+- Verificar ventana de votación 10s post-canción
+- Verificar resultado en TV con pausa correcta
+- Verificar ranking en TV con botón menú
+- Verificar que el cantante ve "¡Eso fue tuyo!" en lugar de estrellas
+
+## Próximos pasos
+1. Completar pruebas del sistema de votación
+2. Ajustes de UI (pendiente archivo .md con especificaciones)
+3. Build de producción:
+   - Backend → Railway o Render
+   - Web móvil → Netlify
+   - TV app → APK release con URLs de producción fijas
