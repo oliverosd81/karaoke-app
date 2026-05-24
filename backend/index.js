@@ -164,6 +164,9 @@ app.get('/spotify/search', async (req, res) => {
     res.json(response.data)
   } catch (err) {
     console.log('Search error:', JSON.stringify(err.response?.data))
+    if (err.response?.status === 401) {
+      requestTokenFromTV()
+    }
     res.status(400).json({ error: err.response?.data || err.message })
   }
 })
@@ -189,6 +192,20 @@ const endSession = () => {
     clearTimeout(tvDisconnectTimeout)
     tvDisconnectTimeout = null
   }
+}
+
+// Cuando alguna llamada a la API de Spotify devuelve 401 (token caducado), le
+// pedimos a la TV que refresque y reenvíe el token. La TV es la única que tiene
+// el refresh_token, así que el backend no puede renovar el access_token por sí
+// mismo. Throttle para no spammear si fallan varias llamadas seguidas.
+let lastTokenRequestAt = 0
+const requestTokenFromTV = () => {
+  if (!connectedClients.tv) return
+  const now = Date.now()
+  if (now - lastTokenRequestAt < 5000) return  // máx 1 petición cada 5s
+  lastTokenRequestAt = now
+  console.log('Token Spotify rechazado por Spotify (401) — pidiendo refresh a la TV')
+  io.to(connectedClients.tv).emit('request_token')
 }
 
 const connectedClients = {
@@ -498,7 +515,10 @@ const pollCurrentTrack = async () => {
       }
     }
   } catch (err) {
-    // silencioso
+    if (err.response?.status === 401) {
+      requestTokenFromTV()
+    }
+    // resto: silencioso
   }
 }
 

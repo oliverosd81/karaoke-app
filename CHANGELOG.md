@@ -12,6 +12,18 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.6] — 2026-05-24
+
+Renovación automática del token de Spotify cuando caduca (cada 1 h).
+
+### Corregido
+- **Backend / TV**: el token de Spotify caduca a la hora y el backend recibía `401 The access token expired` indefinidamente en `pollCurrentTrack` y `/spotify/search`, hasta que la TV refrescaba por su `setInterval` de 30 min — el refresh de la TV no siempre llegaba a tiempo si los intervalos quedaban descoordinados. Ahora el backend reacciona a cualquier 401 emitiendo `request_token` a la TV (con throttle de 5 s), y la TV refresca el token vía `refreshAccessToken()` antes de reenviarlo. Las búsquedas y el polling vuelven a funcionar en segundos sin intervención.
+
+### Cambiado
+- **Bump versiones**: Backend `1.0.4 → 1.0.5`, TV app `1.0.4 → 1.0.5` (`versionCode 5 → 6`).
+
+---
+
 ## [1.0.5] — 2026-05-24
 
 Rehidratación del estado de sesión en la web móvil al cerrar y reabrir el navegador.
@@ -235,7 +247,8 @@ Primera versión pública estable. Despliegue a producción de las tres apps.
 - Ajustes de IP de los dispositivos en desarrollo.
 - Ajuste visual y secuencial de las letras en pantalla.
 
-[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.5...HEAD
+[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.6...HEAD
+[1.0.6]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.2...v1.0.3

@@ -1,6 +1,6 @@
 import { io } from 'socket.io-client'
 import { BACKEND_URL } from '../utils/constants'
-import { sendTokenToBackend } from './spotify'
+import { sendTokenToBackend, refreshAccessToken } from './spotify'
 
 let socket = null
 
@@ -20,11 +20,13 @@ export const connectSocket = () => {
     await sendTokenToBackend()
   })
 
-  // El backend pide el token cuando lo perdió (reinicio, sleep en Render Free).
-  // Sin esto, tras un redeploy había que cerrar y reabrir la app a mano para
-  // que la TV cambiase de IdleScreen a PlayerScreen al empezar una canción.
+  // El backend pide el token cuando lo perdió (reinicio, sleep en Render Free)
+  // o cuando Spotify lo rechaza con 401 (token caducado tras 1h). En el segundo
+  // caso forzamos refresh para que el nuevo token sea válido — sin esto el
+  // backend recibiría el mismo token caducado en bucle.
   socket.on('request_token', async () => {
-    console.log('Backend pidió token de Spotify — reenviando')
+    console.log('Backend pidió token de Spotify — refrescando y reenviando')
+    await refreshAccessToken()
     await sendTokenToBackend()
   })
 
