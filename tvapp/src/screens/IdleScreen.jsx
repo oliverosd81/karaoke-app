@@ -29,7 +29,7 @@ import CountdownOverlay from '../components/CountdownOverlay'
 // ── CONSTANTES ────────────────────────────────────────────────────────────────
 
 /** URL de la web móvil que se codifica en el QR para que los usuarios se unan. */
-const WEB_URL = 'http://192.168.0.23:5173'
+const WEB_URL = 'https://karaoke-onfire.danidev.eu'
 
 // ── COMPONENTE PRINCIPAL ──────────────────────────────────────────────────────
 

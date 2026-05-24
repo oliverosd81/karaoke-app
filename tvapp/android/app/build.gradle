@@ -83,7 +83,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
     }
     signingConfigs {
         debug {
@@ -92,15 +92,26 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        release {
+            // Credenciales declaradas fuera del repo en ~/.gradle/gradle.properties
+            // (KARAOKE_UPLOAD_STORE_FILE, KARAOKE_UPLOAD_KEY_ALIAS,
+            //  KARAOKE_UPLOAD_STORE_PASSWORD, KARAOKE_UPLOAD_KEY_PASSWORD).
+            // Si no están definidas, el build release seguirá funcionando para `assembleDebug`
+            // pero `assembleRelease` fallará — eso es intencional.
+            if (project.hasProperty('KARAOKE_UPLOAD_STORE_FILE')) {
+                storeFile file(KARAOKE_UPLOAD_STORE_FILE)
+                storePassword KARAOKE_UPLOAD_STORE_PASSWORD
+                keyAlias KARAOKE_UPLOAD_KEY_ALIAS
+                keyPassword KARAOKE_UPLOAD_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }

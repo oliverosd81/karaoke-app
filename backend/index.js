@@ -7,11 +7,15 @@ const axios = require('axios')
 
 const app = express()
 const server = http.createServer(app)
+
+const rawOrigins = process.env.ALLOWED_ORIGINS || '*'
+const allowedOrigins = rawOrigins === '*' ? '*' : rawOrigins.split(',').map(o => o.trim())
+
 const io = new Server(server, {
-  cors: { origin: '*' }
+  cors: { origin: allowedOrigins }
 })
 
-app.use(cors())
+app.use(cors({ origin: allowedOrigins }))
 app.use(express.json())
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }))

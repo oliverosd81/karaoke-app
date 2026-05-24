@@ -17,8 +17,12 @@ import JoinScreen from './screens/JoinScreen'
 import SearchScreen from './screens/SearchScreen'
 
 // ── CONFIGURACIÓN DE RED ──
-/** URL del servidor backend. Debe coincidir con la IP del PC de desarrollo. */
-const BACKEND_URL = 'http://192.168.0.23:3001'
+/**
+ * URL del servidor backend.
+ * En producción se inyecta vía variable de entorno VITE_BACKEND_URL (definida en Netlify).
+ * En dev local cae al fallback con la IP del PC.
+ */
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://192.168.0.23:3001'
 
 // ── INSTANCIA DE SOCKET ──
 /**

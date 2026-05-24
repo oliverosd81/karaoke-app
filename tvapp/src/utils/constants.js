@@ -9,9 +9,11 @@
  */
 
 // ── URL DEL BACKEND ──────────────────────────────────────────────────────────
-// Dirección del servidor Node.js + Socket.io en la red local.
-// Cambiar la IP si el PC de desarrollo cambia de dirección.
-export const BACKEND_URL = 'http://192.168.0.23:3001'
+// URL del servidor Node.js + Socket.io.
+// En producción (APK release): Fly.io con TLS automático.
+// En desarrollo local, cambiar temporalmente a 'http://192.168.0.23:3001'
+// (recordá restaurarla antes de generar un build release).
+export const BACKEND_URL = 'https://api.karaoke-onfire.danidev.eu'
 
 // ── IMPORTACIÓN DE VARIABLES DE ENTORNO ─────────────────────────────────────
 // El Client ID de Spotify se lee desde el archivo tvapp/.env mediante babel-plugin-transform-inline-environment-variables

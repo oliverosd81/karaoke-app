@@ -7,9 +7,37 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 ## [Unreleased]
 
 ### Pendiente
-- Completar pruebas del sistema de votación (estrellas, ventana 10s, resultado TV, ranking, mensaje al cantante).
-- Ajustes finales de UI (pendiente especificación).
-- Build de producción: Backend (Railway/Render), Web móvil (Netlify), TV app (APK con URLs fijas).
+- Mover el estado en memoria del backend (cola, ranking, sessionData) a Redis/Upstash para permitir reinicios sin perder sesión.
+- Convertir la web móvil en PWA instalable.
+
+---
+
+## [1.0.0] — 2026-05-24
+
+Primera versión pública estable. Despliegue a producción de las tres apps.
+
+### Añadido
+- **Backend** publicado en **Fly.io**, expuesto en `https://api.karaoke-onfire.danidev.eu` con TLS automático.
+- **Web móvil** publicada en **Netlify**, dominio `https://karaoke-onfire.danidev.eu`.
+- **TV app**: APK firmada con keystore de release dedicado, instalable en Fire TV vía `adb`.
+- `backend/Dockerfile` + `.dockerignore` para el deploy en Fly.io.
+- `backend/.env.example` documentando todas las variables (`PORT`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`, `ALLOWED_ORIGINS`).
+- `web-mobile/.env.example` con `VITE_BACKEND_URL`.
+- `web-mobile/netlify.toml` con `base = "web-mobile"`, build de Vite y redirect SPA `/* → /index.html 200`.
+- `signingConfigs.release` en `tvapp/android/app/build.gradle` leyendo credenciales desde `~/.gradle/gradle.properties` (fuera del repo).
+
+### Cambiado
+- **Bump 1.0.0** en las tres apps (TV 0.7.3 → 1.0.0, Web 0.7.1 → 1.0.0, Backend 0.5.1 → 1.0.0).
+- Backend: CORS y Socket.io ya no aceptan `origin: '*'`; leen `ALLOWED_ORIGINS` (coma-separados) desde el entorno.
+- Backend: declarado `engines.node >= 20.0.0` para que Fly.io use Node 20.
+- Web móvil: la URL del backend se inyecta vía `import.meta.env.VITE_BACKEND_URL` con fallback a `192.168.0.23:3001` para dev local.
+- TV app: `BACKEND_URL` y `WEB_URL` apuntan a las URLs HTTPS de producción.
+- TV app: `versionName` actualizado a `"1.0.0"` en `build.gradle`.
+- TV app (`AndroidManifest.xml`): `usesCleartextTraffic="false"` — ya no necesitamos HTTP plano porque el backend sirve HTTPS.
+
+### Seguridad
+- Spotify Client Secret deja de viajar con cualquier artefacto distribuido: vive únicamente en `fly secrets` del backend.
+- CORS cerrado al dominio público de la web móvil.
 
 ---
 
@@ -127,7 +155,8 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 - Ajustes de IP de los dispositivos en desarrollo.
 - Ajuste visual y secuencial de las letras en pantalla.
 
-[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/3477cb6...HEAD
+[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/oliverosd81/karaoke-app/compare/3477cb6...v1.0.0
 [0.7.0]: https://github.com/oliverosd81/karaoke-app/compare/7364c74...3477cb6
 [0.6.0]: https://github.com/oliverosd81/karaoke-app/compare/9b707e9...7364c74
 [0.5.0]: https://github.com/oliverosd81/karaoke-app/compare/6c88f3c...9b707e9

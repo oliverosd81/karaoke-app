@@ -2,9 +2,9 @@
 
 > A real-time karaoke experience powered by Spotify — built for Fire TV with a mobile companion web app.
 
-![Status](https://img.shields.io/badge/status-in%20development-orange)
+![Version](https://img.shields.io/badge/version-1.0.0-brightgreen)
 ![React Native](https://img.shields.io/badge/React%20Native-TVOS-blue)
-![Node.js](https://img.shields.io/badge/Node.js-v24-green)
+![Node.js](https://img.shields.io/badge/Node.js-v20-green)
 ![Spotify](https://img.shields.io/badge/Spotify-Connect%20API-1db954)
 
 ---
@@ -14,6 +14,46 @@
 **Karaoke onFire** is a full-stack karaoke application designed to run on Amazon Fire TV. It integrates with the Spotify API to search, queue, and play music, while displaying synchronized lyrics in real time on the TV screen.
 
 Guests join the session by scanning a QR code displayed on the TV. From their mobile browser, they can search for songs and add them to the queue — no app install required. Playback controls remain exclusively on the Fire TV.
+
+---
+
+## Production
+
+| Component | URL | Hosting |
+|---|---|---|
+| Mobile web app | https://karaoke-onfire.danidev.eu | Netlify |
+| Backend (REST + Socket.io) | https://api.karaoke-onfire.danidev.eu | Fly.io (region `mad`) |
+| TV app | Signed APK installed via `adb` on Fire TV | — |
+
+### Environment variables
+
+**Backend** (`backend/.env` locally, `fly secrets` in production):
+
+| Variable | Required | Example |
+|---|---|---|
+| `PORT` | optional | `3001` (Fly injects its own) |
+| `SPOTIFY_CLIENT_ID` | yes | from Spotify Developer Dashboard |
+| `SPOTIFY_CLIENT_SECRET` | yes | from Spotify Developer Dashboard |
+| `SPOTIFY_REDIRECT_URI` | yes | `mykaraokeapp://callback` |
+| `ALLOWED_ORIGINS` | yes | `https://karaoke-onfire.danidev.eu` |
+
+**Web mobile** (`web-mobile/.env` locally, Netlify env in production):
+
+| Variable | Required | Example |
+|---|---|---|
+| `VITE_BACKEND_URL` | yes | `https://api.karaoke-onfire.danidev.eu` |
+
+**TV app** (`tvapp/.env` for SPOTIFY_CLIENT_ID; backend/web URLs hardcoded in `tvapp/src/utils/constants.js` and `tvapp/src/screens/IdleScreen.jsx`):
+
+| Variable | Required | Example |
+|---|---|---|
+| `SPOTIFY_CLIENT_ID` | yes | from Spotify Developer Dashboard |
+
+### Deploy
+
+- **Backend (Fly.io)**: from `backend/`, run `fly launch --no-deploy --name karaoke-onfire-api --region mad`, configure `fly.toml` with `auto_stop_machines = false` (state is in-memory), set secrets, `fly deploy`, then `fly certs create api.karaoke-onfire.danidev.eu` and add the DNS records.
+- **Web mobile (Netlify)**: Add a new site from GitHub, `netlify.toml` (committed) handles build settings, set `VITE_BACKEND_URL` env var, add custom domain `karaoke-onfire.danidev.eu` with CNAME to `<site>.netlify.app`.
+- **TV app (APK)**: generate release keystore with `keytool` (outside the repo), add credentials to `~/.gradle/gradle.properties` (`KARAOKE_UPLOAD_STORE_FILE`, `KARAOKE_UPLOAD_KEY_ALIAS`, `KARAOKE_UPLOAD_STORE_PASSWORD`, `KARAOKE_UPLOAD_KEY_PASSWORD`), then `cd tvapp/android && ./gradlew assembleRelease` and `adb install app/build/outputs/apk/release/app-release.apk`.
 
 ---
 
@@ -158,13 +198,16 @@ cd backend
 npm install
 ```
 
-Create `.env`:
+Create `.env` (use `.env.example` as template):
 ```env
 SPOTIFY_CLIENT_ID=your_client_id_here
 SPOTIFY_CLIENT_SECRET=your_client_secret_here
 SPOTIFY_REDIRECT_URI=mykaraokeapp://callback
 PORT=3001
+ALLOWED_ORIGINS=*
 ```
+
+> In production, set `ALLOWED_ORIGINS=https://karaoke-onfire.danidev.eu` (comma-separated for multiple).
 
 Start the server:
 ```bash
@@ -177,6 +220,11 @@ npm run dev
 cd web-mobile
 npm install
 npm run dev
+```
+
+Create `.env` (optional, only if backend isn't on `192.168.0.23:3001`):
+```env
+VITE_BACKEND_URL=http://YOUR_LOCAL_IP:3001
 ```
 
 The app will be available at `http://YOUR_LOCAL_IP:5173`.
@@ -195,15 +243,17 @@ Create `.env` in the `tvapp/` root:
 SPOTIFY_CLIENT_ID=your_client_id_here
 ```
 
-Update `src/utils/constants.js` with your local IP:
-```js
-export const BACKEND_URL = 'http://YOUR_LOCAL_IP:3001'
-```
+For local development against your dev backend, **temporarily** change the URLs in `src/utils/constants.js` and `src/screens/IdleScreen.jsx`:
 
-And update `IdleScreen.jsx`:
 ```js
+// tvapp/src/utils/constants.js
+export const BACKEND_URL = 'http://YOUR_LOCAL_IP:3001'
+
+// tvapp/src/screens/IdleScreen.jsx
 const WEB_URL = 'http://YOUR_LOCAL_IP:5173'
 ```
+
+> ⚠️ Restore the production URLs (`https://api.karaoke-onfire.danidev.eu`, `https://karaoke-onfire.danidev.eu`) before running `./gradlew assembleRelease`. Also, the release APK ships with `usesCleartextTraffic="false"`, so it will only work against the HTTPS production backend.
 
 #### Enable ADB on your Fire TV
 
