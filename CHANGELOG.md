@@ -12,6 +12,22 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.3] — 2026-05-24
+
+Resiliencia ante reinicios del backend (Render Free duerme tras 15 min de inactividad y pierde el token de Spotify en memoria).
+
+### Añadido
+- **Backend**: nuevo evento `request_token` que se emite a la TV cuando se registra y el backend no tiene token de Spotify guardado. Antes había que cerrar y reabrir la TV app manualmente para recuperar el polling tras un redeploy o un wake-up.
+- **TV app — `socket.js`**: listener de `request_token` que llama a `sendTokenToBackend()` y reenvía el token desde `AsyncStorage`.
+
+### Corregido
+- **TV app**: al iniciar una canción tras un reinicio del backend, la TV se quedaba en la IdleScreen porque el backend no recibía `track_update` (no podía polear Spotify sin token). Con el nuevo handshake automático, este escenario se recupera solo en cuanto la TV vuelve a conectarse al socket.
+
+### Cambiado
+- **Bump versiones**: TV app `1.0.2 → 1.0.3` (`versionCode 3 → 4`), Backend `1.0.1 → 1.0.2`.
+
+---
+
 ## [1.0.2] — 2026-05-24
 
 Fin de sesión coordinado entre la TV y los móviles, y método claro para salir de la app.
@@ -189,7 +205,8 @@ Primera versión pública estable. Despliegue a producción de las tres apps.
 - Ajustes de IP de los dispositivos en desarrollo.
 - Ajuste visual y secuencial de las letras en pantalla.
 
-[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/oliverosd81/karaoke-app/compare/3477cb6...v1.0.0

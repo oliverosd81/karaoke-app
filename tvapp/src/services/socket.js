@@ -20,6 +20,14 @@ export const connectSocket = () => {
     await sendTokenToBackend()
   })
 
+  // El backend pide el token cuando lo perdió (reinicio, sleep en Render Free).
+  // Sin esto, tras un redeploy había que cerrar y reabrir la app a mano para
+  // que la TV cambiase de IdleScreen a PlayerScreen al empezar una canción.
+  socket.on('request_token', async () => {
+    console.log('Backend pidió token de Spotify — reenviando')
+    await sendTokenToBackend()
+  })
+
   socket.on('disconnect', () => {
     console.log('Socket desconectado')
   })

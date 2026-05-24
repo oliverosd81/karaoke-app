@@ -503,6 +503,13 @@ io.on('connection', (socket) => {
       }
       connectedClients.tv = socket.id
       console.log('TV registrada:', socket.id)
+      // El token de Spotify vive en memoria. Cuando el backend se reinicia
+      // (deploys, sleep en Render Free) lo perdemos. Si no lo tenemos al
+      // registrar la TV, le pedimos que nos lo reenvíe.
+      if (!spotifyToken) {
+        console.log('No hay token de Spotify en memoria → solicitando a la TV')
+        socket.emit('request_token')
+      }
     } else if (role === 'user') {
       connectedClients.users.push({ socketId: socket.id, name })
       console.log('Usuario registrado:', name)
