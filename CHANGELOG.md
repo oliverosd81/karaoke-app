@@ -12,6 +12,24 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.1] — 2026-05-24
+
+Pulido post-despliegue: branding de la TV app y dos fixes detectados al probar en producción.
+
+### Añadido
+- **TV app**: nombre `Karaoke onFire` en el launcher del Fire TV (antes mostraba `tvapp`).
+- **TV app**: icono propio (rosa neón con "K") en las 5 densidades de `mipmap` y banner 320×180 para la tarjeta del Fire TV (gradiente oscuro con "Karaoke" en blanco y "onFire" en cian neón).
+- **TV app**: parche en el WebView de Spotify (`LoginScreen.jsx`) que inyecta `tabindex` y un outline rosa visible para que el D-pad del mando pueda navegar por el formulario de login.
+- **Backend**: limpieza automática de la cola y `sessionData` cuando el cliente TV se desconecta. Aplica una ventana de gracia de 15 s para tolerar parpadeos de wifi: si la TV reconecta antes, se preserva la sesión.
+
+### Corregido
+- **TV app**: las letras se quedaban congeladas en la primera línea a partir de la segunda canción. Causa: varios componentes hacían `socket.off('evento')` sin pasar la referencia del handler, lo que eliminaba **todos** los listeners del evento — incluido el de `PlayerScreen` que mueve las letras. El `<ProgressBar key={track.id}>` se remontaba al cambiar canción y disparaba el bug. Arreglado en `ProgressBar.jsx`, `PlayerScreen.jsx`, `App.tsx`, `ApplauseOverlay.jsx`, `CountdownOverlay.jsx` y `NextUpBanner.jsx` (todos los `socket.off` ahora reciben la referencia exacta del handler).
+
+### Cambiado
+- **TV app**: bump `versionName` `1.0.0 → 1.0.1` y `versionCode 1 → 2`. Backend y web móvil siguen en 1.0.0 (no recibieron cambios).
+
+---
+
 ## [1.0.0] — 2026-05-24
 
 Primera versión pública estable. Despliegue a producción de las tres apps.
@@ -156,7 +174,8 @@ Primera versión pública estable. Despliegue a producción de las tres apps.
 - Ajustes de IP de los dispositivos en desarrollo.
 - Ajuste visual y secuencial de las letras en pantalla.
 
-[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/oliverosd81/karaoke-app/compare/3477cb6...v1.0.0
 [0.7.0]: https://github.com/oliverosd81/karaoke-app/compare/7364c74...3477cb6
 [0.6.0]: https://github.com/oliverosd81/karaoke-app/compare/9b707e9...7364c74
