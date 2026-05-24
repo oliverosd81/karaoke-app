@@ -12,6 +12,23 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.4] — 2026-05-24
+
+Hace la sesión robusta frente a reinicios del backend (deploys, sleep de Render Free) y separa el cierre voluntario del automático.
+
+### Cambiado
+- **Backend**: el grace period de desconexión de la TV pasa de **15 s a 5 min**. Antes, cualquier interrupción mayor de 15 s — incluido un redeploy de Render — limpiaba toda la cola y forzaba a los invitados a registrarse de nuevo. Con 5 min, los reinicios típicos (~30-60 s) pasan desapercibidos.
+- **Backend**: el código de limpieza está extraído en una función `endSession()` reutilizable (cola, `sessionData`, `users`, `session_ended`).
+
+### Añadido
+- **Backend**: nuevo evento `end_session` para que la TV pueda terminar la sesión inmediatamente sin esperar al grace period. Útil para cierres voluntarios.
+- **TV app — RankingScreen**: el botón "Salir de la app" ahora emite `end_session` al backend justo antes de `BackHandler.exitApp()`. Resultado: los móviles vuelven a `JoinScreen` instantáneamente cuando el dueño de la sesión cierra la TV de forma explícita.
+
+### Cambiado
+- **Bump versiones**: TV app `1.0.3 → 1.0.4` (`versionCode 4 → 5`), Backend `1.0.2 → 1.0.3`.
+
+---
+
 ## [1.0.3] — 2026-05-24
 
 Resiliencia ante reinicios del backend (Render Free duerme tras 15 min de inactividad y pierde el token de Spotify en memoria).
@@ -205,7 +222,8 @@ Primera versión pública estable. Despliegue a producción de las tres apps.
 - Ajustes de IP de los dispositivos en desarrollo.
 - Ajuste visual y secuencial de las letras en pantalla.
 
-[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.0...v1.0.1

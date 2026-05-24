@@ -22,6 +22,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { View, Text, FlatList, Animated, TouchableOpacity, BackHandler } from 'react-native'
 import NeonBackground from '../components/NeonBackground'
+import { getSocket } from '../services/socket'
 import { styles } from './RankingScreen.styles'
 
 // ── CONSTANTES ────────────────────────────────────────────────────────────────
@@ -218,7 +219,13 @@ export default function RankingScreen({ ranking, onClose }) {
 
           <TouchableOpacity
             style={[styles.actionButton, styles.exitButton, exitFocused && styles.exitButtonFocused]}
-            onPress={() => BackHandler.exitApp()}
+            onPress={() => {
+              // Notificar al backend que la sesión termina explícitamente. Sin esto
+              // dependeríamos del grace period de 5 min y los móviles se quedarían
+              // logueados ese tiempo aunque nadie esté usando ya la TV.
+              getSocket()?.emit('end_session')
+              BackHandler.exitApp()
+            }}
             onFocus={() => setExitFocused(true)}
             onBlur={() => setExitFocused(false)}
             activeOpacity={0.85}

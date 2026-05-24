@@ -170,9 +170,26 @@ app.get('/spotify/search', async (req, res) => {
 
 // ─── Estado global ────────────────────────────────────────────────────────────
 
-// Timeout pendiente para limpiar la cola tras la desconexión de la TV.
-// Si la TV reconecta antes de 15s, se cancela y la cola se preserva.
+// Timeout pendiente para limpiar la cola tras la desconexión prolongada de la
+// TV. Si la TV reconecta antes de la ventana de gracia (5 min), se cancela.
 let tvDisconnectTimeout = null
+
+// Vacía la cola, los datos de la sesión y los usuarios registrados, y avisa
+// a todos los móviles para que vuelvan a JoinScreen. Centralizado en una
+// función porque se invoca desde dos sitios: explícitamente vía el evento
+// 'end_session' (botón "Salir de la app" en la TV) y tras el grace period
+// de desconexión de la TV.
+const endSession = () => {
+  connectedClients.queue = []
+  sessionData = { songs: [], currentSong: null }
+  io.emit('queue_updated', { queue: [] })
+  io.emit('session_ended')
+  connectedClients.users = []
+  if (tvDisconnectTimeout) {
+    clearTimeout(tvDisconnectTimeout)
+    tvDisconnectTimeout = null
+  }
+}
 
 const connectedClients = {
   tv: null,
@@ -603,6 +620,15 @@ io.on('connection', (socket) => {
     }, 4000)
   })
 
+  // Termina la sesión: limpia cola, datos de canciones y notifica a los móviles
+  // para que vuelvan a JoinScreen. Se invoca tanto explícitamente (handler
+  // 'end_session' desde el botón Salir de la TV) como tras un grace period
+  // muy largo de desconexión de la TV.
+  socket.on('end_session', () => {
+    console.log('end_session recibido — limpiando sesión por petición del cliente')
+    endSession()
+  })
+
   socket.on('disconnect', () => {
     const wasTV = socket.id === connectedClients.tv
     connectedClients.users = connectedClients.users.filter(
@@ -610,22 +636,17 @@ io.on('connection', (socket) => {
     )
 
     if (wasTV) {
-      // La TV se cerró. Damos 15s de gracia por si fue un parpadeo de red:
-      // si reconecta dentro de la ventana, el handler `register` cancela este
-      // timeout. Si no, asumimos que la sesión terminó y limpiamos.
+      // La TV se cerró o desconectó. Damos un grace period largo (5 min) para
+      // tolerar deploys del backend, sleeps de Render Free, parpadeos de wifi
+      // o reinicios del Fire TV. Si reconecta dentro de la ventana, el handler
+      // `register` cancela el timeout. Para cierres voluntarios usar el botón
+      // "Salir de la app" en RankingScreen → emite 'end_session' al instante.
       connectedClients.tv = null
-      console.log('TV desconectada — limpiando cola en 15s si no reconecta')
+      console.log('TV desconectada — limpiando sesión en 5 min si no reconecta')
       tvDisconnectTimeout = setTimeout(() => {
-        console.log('TV no reconectó — fin de sesión: limpiando cola, sesión y desconectando usuarios móviles')
-        connectedClients.queue = []
-        sessionData = { songs: [], currentSong: null }
-        io.emit('queue_updated', { queue: [] })
-        // Notificar a los móviles que la sesión terminó. Cada cliente debe
-        // cerrar su sesión local (limpiar localStorage y volver a JoinScreen).
-        io.emit('session_ended')
-        connectedClients.users = []
-        tvDisconnectTimeout = null
-      }, 15000)
+        console.log('TV no reconectó tras 5 min — limpiando sesión')
+        endSession()
+      }, 5 * 60 * 1000)
     }
     console.log('Cliente desconectado:', socket.id)
   })
