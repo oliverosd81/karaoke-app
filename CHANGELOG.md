@@ -24,7 +24,7 @@ Primera versión pública estable. Despliegue a producción de las tres apps.
 - `render.yaml` en la raíz del repo (Infrastructure as Code para Render).
 - `backend/.env.example` documentando todas las variables (`PORT`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`, `ALLOWED_ORIGINS`).
 - `web-mobile/.env.example` con `VITE_BACKEND_URL`.
-- `web-mobile/netlify.toml` con `base = "web-mobile"`, build de Vite y redirect SPA `/* → /index.html 200`.
+- `netlify.toml` en la raíz del repo con `base = "web-mobile"`, build de Vite y redirect SPA `/* → /index.html 200`.
 - `signingConfigs.release` en `tvapp/android/app/build.gradle` leyendo credenciales desde `~/.gradle/gradle.properties` (fuera del repo).
 
 ### Cambiado
