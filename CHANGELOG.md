@@ -12,6 +12,19 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.5] — 2026-05-24
+
+Rehidratación del estado de sesión en la web móvil al cerrar y reabrir el navegador.
+
+### Corregido
+- **Web móvil**: cuando un invitado cerraba la pestaña/navegador y la reabría, Socket.io le asignaba un nuevo `socket.id` y se re-registraba correctamente con su nombre desde `localStorage`, pero perdía el estado `currentSinger` (se inicializaba a `null`). El botón de votar al cantante actual desaparecía hasta el siguiente cambio de canción. Ahora la web emite `request_current_track` al conectarse y el backend responde con la canción en curso **incluyendo `singerName`**, restaurando el botón de votar al instante.
+- **Backend**: el handler `request_current_track` emitía el track sin `singerName`. Cualquier cliente que rehidratara su estado vía esa ruta no podía saber quién estaba cantando. Ahora incluye `singerName` leído de `sessionData.currentSong`.
+
+### Cambiado
+- **Bump versiones**: Backend `1.0.3 → 1.0.4`, Web móvil `1.0.1 → 1.0.2`. La TV app se queda en 1.0.4 (sin cambios).
+
+---
+
 ## [1.0.4] — 2026-05-24
 
 Hace la sesión robusta frente a reinicios del backend (deploys, sleep de Render Free) y separa el cierre voluntario del automático.
@@ -222,7 +235,8 @@ Primera versión pública estable. Despliegue a producción de las tres apps.
 - Ajustes de IP de los dispositivos en desarrollo.
 - Ajuste visual y secuencial de las letras en pantalla.
 
-[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.4...HEAD
+[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.5...HEAD
+[1.0.5]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.1...v1.0.2

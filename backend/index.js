@@ -586,7 +586,12 @@ io.on('connection', (socket) => {
 
   socket.on('request_current_track', () => {
     if (spotifyCurrentTrack) {
-      socket.emit('track_update', spotifyCurrentTrack)
+      // Incluir singerName para que el móvil pueda mostrar el botón de votar
+      // al rehidratar el estado tras reconectarse (cierre/apertura del navegador).
+      socket.emit('track_update', {
+        ...spotifyCurrentTrack,
+        singerName: sessionData.currentSong?.singerName || null,
+      })
     }
   })
 

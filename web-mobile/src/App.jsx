@@ -132,6 +132,10 @@ export default function App() {
       const storedName = localStorage.getItem('karaoke_username')
       if (storedName) {
         socket.emit('register', { role: 'user', name: storedName })
+        // Rehidratar el estado de la canción en curso. Sin esto, tras cerrar y
+        // reabrir el navegador `currentSinger` queda en null hasta el próximo
+        // cambio de canción y se pierde el botón de votar al cantante actual.
+        socket.emit('request_current_track')
       }
     })
     socket.on('disconnect', () => setConnected(false))
