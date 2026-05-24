@@ -281,7 +281,9 @@ export default function ApplauseOverlay() {
     const socket = getSocket()
     if (!socket) return
 
-    socket.on('clap_burst', ({ count, users }) => {
+    // Handler nombrado: pasarlo a socket.off para no borrar listeners de otros
+    // componentes que pudieran escuchar clap_burst en el futuro.
+    const onClapBurst = ({ count, users }) => {
       const heavyUser = Object.entries(users).find(([_, c]) => c >= 5)
 
       const newCelebrations = heavyUser
@@ -310,9 +312,10 @@ export default function ApplauseOverlay() {
 
       // Un único dispatch → un único re-render (vs. 2-3 con useState separados)
       dispatch({ type: 'BURST', emojis: newEmojis, sparkles: newSparkles, celebrations: newCelebrations })
-    })
+    }
+    socket.on('clap_burst', onClapBurst)
 
-    return () => socket.off('clap_burst')
+    return () => socket.off('clap_burst', onClapBurst)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

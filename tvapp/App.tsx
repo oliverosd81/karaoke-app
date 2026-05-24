@@ -61,28 +61,33 @@ export default function App() {
     if (!navReady) return
     const socket = connectSocket()
 
-    socket.on('track_update', (_track: unknown) => {
+    // Handlers nombrados: imprescindible para que socket.off elimine solo
+    // estos listeners y no los de otros componentes que escuchan el mismo evento
+    // (ej. PlayerScreen también escucha track_update para sincronizar letras).
+    const onTrackUpdate = (_track: unknown) => {
       navigationRef.current?.navigate('Player')
-    })
-
-    socket.on('queue_empty', () => {
+    }
+    const onQueueEmpty = () => {
       navigationRef.current?.navigate('Idle')
-    })
-
-    socket.on('song_result', ({ song }: { song: any }) => {
+    }
+    const onSongResult = ({ song }: { song: any }) => {
       setSongResult(song)
-    })
-
-    socket.on('ranking_data', ({ ranking: newRanking }: { ranking: RankingEntry[] }) => {
+    }
+    const onRankingData = ({ ranking: newRanking }: { ranking: RankingEntry[] }) => {
       setRankingData(newRanking)
       setShowRanking(true)
-    })
+    }
+
+    socket.on('track_update', onTrackUpdate)
+    socket.on('queue_empty', onQueueEmpty)
+    socket.on('song_result', onSongResult)
+    socket.on('ranking_data', onRankingData)
 
     return () => {
-      socket.off('track_update')
-      socket.off('queue_empty')
-      socket.off('song_result')
-      socket.off('ranking_data')
+      socket.off('track_update', onTrackUpdate)
+      socket.off('queue_empty', onQueueEmpty)
+      socket.off('song_result', onSongResult)
+      socket.off('ranking_data', onRankingData)
     }
   }, [navReady])
 

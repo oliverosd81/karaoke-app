@@ -157,7 +157,7 @@ export default function PlayerScreen() {
     const socket = getSocket()
     if (!socket) return
 
-    socket.on('track_update', async (newTrack) => {
+    const trackUpdateHandler = async (newTrack) => {
       setTrack(newTrack)
       currentLineRef.current = 0
       setCurrentLine(0)
@@ -170,9 +170,9 @@ export default function PlayerScreen() {
       )
       lyricsRef.current = fetchedLyrics || []
       setLyrics(fetchedLyrics || [])
-    })
+    }
 
-    socket.on('progress_update', ({ progress_ms }) => {
+    const progressUpdateHandler = ({ progress_ms }) => {
       const lines = lyricsRef.current
       if (!lines.length) return
 
@@ -194,16 +194,22 @@ export default function PlayerScreen() {
           viewPosition: 0.5,
         })
       }
-    })
+    }
+
+    socket.on('track_update', trackUpdateHandler)
+    socket.on('progress_update', progressUpdateHandler)
 
     const timer = setTimeout(() => {
       socket.emit('request_current_track')
     }, 300)
 
+    // Importante pasar la referencia exacta del handler a socket.off, no llamarlo
+    // sin argumento (eso eliminaría los listeners de otros componentes, como el
+    // de ProgressBar que también escucha progress_update).
     return () => {
       clearTimeout(timer)
-      socket.off('track_update')
-      socket.off('progress_update')
+      socket.off('track_update', trackUpdateHandler)
+      socket.off('progress_update', progressUpdateHandler)
     }
   }, [])
 

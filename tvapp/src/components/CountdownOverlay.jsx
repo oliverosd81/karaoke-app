@@ -78,7 +78,9 @@ export default function CountdownOverlay() {
     const socket = getSocket()
     if (!socket) return
 
-    socket.on('countdown', ({ count }) => {
+    // Handler nombrado: pasarlo a socket.off para no afectar a otros listeners
+    // que puedan escuchar countdown en el futuro.
+    const onCountdown = ({ count }) => {
       // Detener animación anterior si aún está corriendo
       if (animationRef.current) {
         animationRef.current.stop()
@@ -123,11 +125,12 @@ export default function CountdownOverlay() {
           animationRef.current = null
         }
       })
-    })
+    }
+    socket.on('countdown', onCountdown)
 
     // Limpieza: desuscribir y detener animaciones al desmontar
     return () => {
-      socket.off('countdown')
+      socket.off('countdown', onCountdown)
       if (animationRef.current) {
         animationRef.current.stop()
       }

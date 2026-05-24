@@ -142,7 +142,10 @@ export default function NextUpBanner() {
     const socket = getSocket()
     if (!socket) return
 
-    socket.on('show_next_up', ({ name, track }) => {
+    // Handlers nombrados: imprescindible para que socket.off elimine solo
+    // estos listeners. Pasar socket.off sin handler borraría también el
+    // listener de track_update de PlayerScreen y App.tsx.
+    const onShowNextUp = ({ name, track }) => {
       setNextItem({ name, track })
 
       // Animación de entrada: slide desde abajo + fade-in simultáneos
@@ -159,9 +162,9 @@ export default function NextUpBanner() {
           useNativeDriver: true,
         }),
       ]).start()
-    })
+    }
 
-    socket.on('track_update', () => {
+    const onTrackUpdate = () => {
       // Animación de salida: deslizar hacia abajo y desvanecer
       Animated.parallel([
         Animated.timing(slideY, {
@@ -175,11 +178,14 @@ export default function NextUpBanner() {
           useNativeDriver: true,
         }),
       ]).start(() => setNextItem(null)) // Limpiar estado al terminar la animación
-    })
+    }
+
+    socket.on('show_next_up', onShowNextUp)
+    socket.on('track_update', onTrackUpdate)
 
     return () => {
-      socket.off('show_next_up')
-      socket.off('track_update')
+      socket.off('show_next_up', onShowNextUp)
+      socket.off('track_update', onTrackUpdate)
     }
   }, [])
 

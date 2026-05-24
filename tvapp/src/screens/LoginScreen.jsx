@@ -24,6 +24,37 @@ import { getAuthUrl, exchangeCodeForToken } from '../services/spotify'
 import NeonBackground from '../components/NeonBackground'
 import { styles } from './LoginScreen.styles'
 
+// JS inyectado en el WebView de Spotify para arreglar la navegación con el D-pad
+// del mando de Fire TV: muchos botones de Spotify no tienen `tabindex`, lo que
+// impide que el foco salte hasta ellos. Aquí los marcamos focusables, añadimos un
+// outline rosa muy visible y enfocamos el primer input al cargar.
+const TV_FOCUS_FIX_JS = `
+(function() {
+  function applyFocusFix() {
+    document.querySelectorAll('button, a, input, select, textarea, [role="button"]').forEach(function (el) {
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    });
+    if (!document.getElementById('__tv_focus_style')) {
+      var style = document.createElement('style');
+      style.id = '__tv_focus_style';
+      style.innerHTML = '*:focus, *:focus-visible { outline: 3px solid #ff7cf5 !important; outline-offset: 2px !important; box-shadow: 0 0 12px #ff7cf5 !important; }';
+      document.head.appendChild(style);
+    }
+    var first = document.querySelector('input[type=email], input[type=text], input[name=username]');
+    if (first && document.activeElement === document.body) first.focus();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', applyFocusFix);
+  } else {
+    applyFocusFix();
+  }
+  // Spotify reescribe el DOM tras el primer render — reaplicar
+  setTimeout(applyFocusFix, 800);
+  setTimeout(applyFocusFix, 2500);
+})();
+true;
+`
+
 // ── COMPONENTE PRINCIPAL ──────────────────────────────────────────────────────
 
 /**
@@ -199,6 +230,10 @@ export default function LoginScreen({ onLoginSuccess }) {
         source={{ uri: getAuthUrl() }}
         onNavigationStateChange={handleNavigationChange}
         style={{ flex: 1 }}
+        javaScriptEnabled={true}
+        domStorageEnabled={true}
+        originWhitelist={['*']}
+        injectedJavaScript={TV_FOCUS_FIX_JS}
       />
     )
   }

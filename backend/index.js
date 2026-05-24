@@ -170,6 +170,10 @@ app.get('/spotify/search', async (req, res) => {
 
 // ─── Estado global ────────────────────────────────────────────────────────────
 
+// Timeout pendiente para limpiar la cola tras la desconexión de la TV.
+// Si la TV reconecta antes de 15s, se cancela y la cola se preserva.
+let tvDisconnectTimeout = null
+
 const connectedClients = {
   tv: null,
   users: [],
@@ -490,6 +494,13 @@ io.on('connection', (socket) => {
 
   socket.on('register', ({ role, name }) => {
     if (role === 'tv') {
+      // Si había un timeout de limpieza pendiente, cancelar — la TV reconectó
+      // antes de que expirase la ventana de gracia.
+      if (tvDisconnectTimeout) {
+        clearTimeout(tvDisconnectTimeout)
+        tvDisconnectTimeout = null
+        console.log('TV reconectada antes del timeout — cola preservada')
+      }
       connectedClients.tv = socket.id
       console.log('TV registrada:', socket.id)
     } else if (role === 'user') {
@@ -586,9 +597,25 @@ io.on('connection', (socket) => {
   })
 
   socket.on('disconnect', () => {
+    const wasTV = socket.id === connectedClients.tv
     connectedClients.users = connectedClients.users.filter(
       u => u.socketId !== socket.id
     )
+
+    if (wasTV) {
+      // La TV se cerró. Damos 15s de gracia por si fue un parpadeo de red:
+      // si reconecta dentro de la ventana, el handler `register` cancela este
+      // timeout. Si no, asumimos que la sesión terminó y limpiamos.
+      connectedClients.tv = null
+      console.log('TV desconectada — limpiando cola en 15s si no reconecta')
+      tvDisconnectTimeout = setTimeout(() => {
+        console.log('TV no reconectó — limpiando cola y sesión')
+        connectedClients.queue = []
+        sessionData = { songs: [], currentSong: null }
+        io.emit('queue_updated', { queue: [] })
+        tvDisconnectTimeout = null
+      }, 15000)
+    }
     console.log('Cliente desconectado:', socket.id)
   })
 })

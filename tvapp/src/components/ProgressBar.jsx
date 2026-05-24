@@ -25,8 +25,14 @@ export default function ProgressBar({ durationMs, initialProgress }) {
   useEffect(() => {
     const socket = getSocket()
     if (!socket) return
-    socket.on('progress_update', ({ progress_ms }) => setProgress(progress_ms))
-    return () => socket.off('progress_update')
+    // Importante: guardar referencia al handler y pasarla a socket.off, si no
+    // se eliminan TODOS los listeners de 'progress_update' incluyendo el de
+    // PlayerScreen (que mueve las letras). Esto causaba que las letras se
+    // congelaran a partir de la segunda canción, cuando key={track.id}
+    // forzaba el remount de este componente.
+    const handler = ({ progress_ms }) => setProgress(progress_ms)
+    socket.on('progress_update', handler)
+    return () => socket.off('progress_update', handler)
   }, [])
 
   const progressPercent = durationMs ? (progress / durationMs) * 100 : 0
