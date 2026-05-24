@@ -12,6 +12,21 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.2] — 2026-05-24
+
+Fin de sesión coordinado entre la TV y los móviles, y método claro para salir de la app.
+
+### Añadido
+- **TV app — RankingScreen**: dos botones grandes navegables con el D-pad: **"Volver al karaoke"** (cierra el ranking) y **"Salir de la app"** (ejecuta `BackHandler.exitApp()`). Antes el cierre dependía del botón MENÚ del mando, que en algunos modelos de Fire TV no dispara `hardwareBackPress` y dejaba al usuario atrapado en el ranking sin saber cómo salir.
+- **Backend**: nuevo evento `session_ended` emitido cuando la TV no reconecta en la ventana de gracia de 15 s. Además del `queue_updated` con cola vacía, ahora vacía `connectedClients.users` y notifica a todos los móviles.
+- **Web móvil**: listener de `session_ended` que borra `localStorage.karaoke_username`, resetea todo el estado de sesión y devuelve al usuario a `JoinScreen`. Cierra el karaoke como una unidad: cuando la TV se apaga, todos los participantes salen también.
+
+### Cambiado
+- **Bump versiones**: TV app `1.0.1 → 1.0.2` (`versionCode 2 → 3`), Backend `1.0.0 → 1.0.1`, Web móvil `1.0.0 → 1.0.1`.
+- **TV app — RankingScreen**: el texto inferior cambia de _"Pulsa MENÚ para cerrar"_ a _"También puedes pulsar ATRÁS para volver"_ (el botón ATRÁS sí funciona, MENÚ no lo capturaba la app).
+
+---
+
 ## [1.0.1] — 2026-05-24
 
 Pulido post-despliegue: branding de la TV app y dos fixes detectados al probar en producción.
@@ -174,7 +189,8 @@ Primera versión pública estable. Despliegue a producción de las tres apps.
 - Ajustes de IP de los dispositivos en desarrollo.
 - Ajuste visual y secuencial de las letras en pantalla.
 
-[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/oliverosd81/karaoke-app/compare/3477cb6...v1.0.0
 [0.7.0]: https://github.com/oliverosd81/karaoke-app/compare/7364c74...3477cb6

@@ -19,8 +19,8 @@
  *  - Cada ítem del ranking entra deslizando desde la izquierda con stagger de 150ms
  */
 
-import React, { useEffect, useRef } from 'react'
-import { View, Text, FlatList, Animated } from 'react-native'
+import React, { useEffect, useRef, useState } from 'react'
+import { View, Text, FlatList, Animated, TouchableOpacity, BackHandler } from 'react-native'
 import NeonBackground from '../components/NeonBackground'
 import { styles } from './RankingScreen.styles'
 
@@ -158,6 +158,10 @@ export default function RankingScreen({ ranking, onClose }) {
    */
   const titleOpacity = useRef(new Animated.Value(0)).current
 
+  /** Estado de foco para resaltar visualmente el botón activo en el D-pad. */
+  const [backFocused, setBackFocused] = useState(false)
+  const [exitFocused, setExitFocused] = useState(false)
+
   // ── ANIMACIÓN DE ENTRADA DEL TÍTULO ───────────────────────────────────────────
 
   useEffect(() => {
@@ -199,8 +203,31 @@ export default function RankingScreen({ ranking, onClose }) {
           />
         )}
 
-        {/* Instrucción para cerrar el ranking con el mando */}
-        <Text style={styles.closeHint}>Pulsa MENÚ para cerrar</Text>
+        {/* Botones de acción: volver al karaoke o salir de la app */}
+        <View style={styles.actionsRow}>
+          <TouchableOpacity
+            style={[styles.actionButton, backFocused && styles.actionButtonFocused]}
+            onPress={onClose}
+            onFocus={() => setBackFocused(true)}
+            onBlur={() => setBackFocused(false)}
+            hasTVPreferredFocus
+            activeOpacity={0.85}
+          >
+            <Text style={styles.actionButtonText}>⬅  Volver al karaoke</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.actionButton, styles.exitButton, exitFocused && styles.exitButtonFocused]}
+            onPress={() => BackHandler.exitApp()}
+            onFocus={() => setExitFocused(true)}
+            onBlur={() => setExitFocused(false)}
+            activeOpacity={0.85}
+          >
+            <Text style={[styles.actionButtonText, styles.exitButtonText]}>⏻  Salir de la app</Text>
+          </TouchableOpacity>
+        </View>
+
+        <Text style={styles.closeHint}>También puedes pulsar ATRÁS para volver</Text>
       </View>
     </NeonBackground>
   )

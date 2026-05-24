@@ -205,6 +205,23 @@ export default function App() {
       setQueue(queue || [])
     })
 
+    /**
+     * El backend notifica que la sesión ha terminado (la TV se cerró y no
+     * reconectó en 15 s). Resetear el cliente al estado inicial: borrar nombre
+     * persistido, limpiar todos los estados de sesión y volver a JoinScreen.
+     */
+    socket.on('session_ended', () => {
+      localStorage.removeItem('karaoke_username')
+      setUserName(null)
+      setQueue([])
+      setCurrentSinger(null)
+      setVotingWindow(null)
+      setLastSongResult(null)
+      setIsNext(false)
+      setNextTrack(null)
+      setSpotifyToken(null)
+    })
+
     // Limpiar la conexión al desmontar el componente (HMR / cierre de pestaña)
     return () => socket?.disconnect()
   }, [])

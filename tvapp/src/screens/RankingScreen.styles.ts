@@ -176,12 +176,67 @@ export const styles = StyleSheet.create({
     color: COLORS.textMuted,
   },
 
+  // ── BOTONES DE ACCIÓN ────────────────────────────────────────────────────────
+
+  /** Fila horizontal con los botones "Volver" y "Salir de la app". */
+  actionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 20,
+    marginTop: 12,
+  },
+
+  /** Botón base navegable con D-pad. */
+  actionButton: {
+    paddingHorizontal: 32,
+    paddingVertical: 16,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: COLORS.outlineVariant,
+    backgroundColor: COLORS.surfaceContainerHigh,
+    minWidth: 280,
+    alignItems: 'center',
+  },
+
+  /** Estilo del botón "Volver" cuando recibe foco con el D-pad. */
+  actionButtonFocused: {
+    borderColor: COLORS.neonPink,
+    backgroundColor: 'rgba(255, 124, 245, 0.18)',
+    transform: [{ scale: 1.04 }],
+  },
+
+  /** Texto de los botones. */
+  actionButtonText: {
+    color: COLORS.text,
+    fontSize: FONTS.medium,
+    fontWeight: 'bold',
+  },
+
+  /** Variante de fondo/borde rojo para el botón "Salir de la app". */
+  exitButton: {
+    borderColor: 'rgba(255, 110, 132, 0.5)',
+    backgroundColor: 'rgba(255, 110, 132, 0.08)',
+  },
+
+  /** Estado focused del botón salir: rojo más intenso. */
+  exitButtonFocused: {
+    borderColor: COLORS.error,
+    backgroundColor: 'rgba(255, 110, 132, 0.22)',
+    transform: [{ scale: 1.04 }],
+  },
+
+  /** Texto del botón salir con tinte rojo. */
+  exitButtonText: {
+    color: COLORS.error,
+  },
+
   // ── INSTRUCCIÓN DE CIERRE ────────────────────────────────────────────────────
 
-  /** Texto de ayuda en la parte inferior: "Pulsa MENÚ para cerrar". */
+  /** Texto de ayuda secundario debajo de los botones de acción. */
   closeHint: {
     fontSize: FONTS.small,
     color: COLORS.textMuted,
     textAlign: 'center',
+    marginTop: 4,
   },
 })

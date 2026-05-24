@@ -609,10 +609,14 @@ io.on('connection', (socket) => {
       connectedClients.tv = null
       console.log('TV desconectada — limpiando cola en 15s si no reconecta')
       tvDisconnectTimeout = setTimeout(() => {
-        console.log('TV no reconectó — limpiando cola y sesión')
+        console.log('TV no reconectó — fin de sesión: limpiando cola, sesión y desconectando usuarios móviles')
         connectedClients.queue = []
         sessionData = { songs: [], currentSong: null }
         io.emit('queue_updated', { queue: [] })
+        // Notificar a los móviles que la sesión terminó. Cada cliente debe
+        // cerrar su sesión local (limpiar localStorage y volver a JoinScreen).
+        io.emit('session_ended')
+        connectedClients.users = []
         tvDisconnectTimeout = null
       }, 15000)
     }
