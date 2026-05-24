@@ -22,12 +22,12 @@ Guests join the session by scanning a QR code displayed on the TV. From their mo
 | Component | URL | Hosting |
 |---|---|---|
 | Mobile web app | https://karaoke-onfire.danidev.eu | Netlify |
-| Backend (REST + Socket.io) | https://api.karaoke-onfire.danidev.eu | Fly.io (region `mad`) |
+| Backend (REST + Socket.io) | https://api.karaoke-onfire.danidev.eu | Render Free (region `frankfurt`) |
 | TV app | Signed APK installed via `adb` on Fire TV | — |
 
 ### Environment variables
 
-**Backend** (`backend/.env` locally, `fly secrets` in production):
+**Backend** (`backend/.env` locally, Render environment variables in production):
 
 | Variable | Required | Example |
 |---|---|---|
@@ -51,7 +51,7 @@ Guests join the session by scanning a QR code displayed on the TV. From their mo
 
 ### Deploy
 
-- **Backend (Fly.io)**: from `backend/`, run `fly launch --no-deploy --name karaoke-onfire-api --region mad`, configure `fly.toml` with `auto_stop_machines = false` (state is in-memory), set secrets, `fly deploy`, then `fly certs create api.karaoke-onfire.danidev.eu` and add the DNS records.
+- **Backend (Render Free)**: connect this repo at [render.com](https://render.com); Render auto-detects `render.yaml` and creates the service. Fill the secret env vars (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`) in the dashboard. Then Settings → Custom Domains → add `api.karaoke-onfire.danidev.eu` and copy the CNAME target into your `danidev.eu` DNS. **Note**: free tier sleeps after 15min of inactivity — first request after sleep takes ~30-50s to wake up.
 - **Web mobile (Netlify)**: Add a new site from GitHub, `netlify.toml` (committed) handles build settings, set `VITE_BACKEND_URL` env var, add custom domain `karaoke-onfire.danidev.eu` with CNAME to `<site>.netlify.app`.
 - **TV app (APK)**: generate release keystore with `keytool` (outside the repo), add credentials to `~/.gradle/gradle.properties` (`KARAOKE_UPLOAD_STORE_FILE`, `KARAOKE_UPLOAD_KEY_ALIAS`, `KARAOKE_UPLOAD_STORE_PASSWORD`, `KARAOKE_UPLOAD_KEY_PASSWORD`), then `cd tvapp/android && ./gradlew assembleRelease` and `adb install app/build/outputs/apk/release/app-release.apk`.
 

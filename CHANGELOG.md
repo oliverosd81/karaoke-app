@@ -17,10 +17,11 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 Primera versión pública estable. Despliegue a producción de las tres apps.
 
 ### Añadido
-- **Backend** publicado en **Fly.io**, expuesto en `https://api.karaoke-onfire.danidev.eu` con TLS automático.
+- **Backend** publicado en **Render Free**, expuesto en `https://api.karaoke-onfire.danidev.eu` con TLS automático. El servicio se duerme tras 15 min de inactividad y despierta con el primer request (~30-50 s).
 - **Web móvil** publicada en **Netlify**, dominio `https://karaoke-onfire.danidev.eu`.
 - **TV app**: APK firmada con keystore de release dedicado, instalable en Fire TV vía `adb`.
-- `backend/Dockerfile` + `.dockerignore` para el deploy en Fly.io.
+- `backend/Dockerfile` + `.dockerignore` para el deploy en Render.
+- `render.yaml` en la raíz del repo (Infrastructure as Code para Render).
 - `backend/.env.example` documentando todas las variables (`PORT`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SPOTIFY_REDIRECT_URI`, `ALLOWED_ORIGINS`).
 - `web-mobile/.env.example` con `VITE_BACKEND_URL`.
 - `web-mobile/netlify.toml` con `base = "web-mobile"`, build de Vite y redirect SPA `/* → /index.html 200`.
@@ -29,14 +30,14 @@ Primera versión pública estable. Despliegue a producción de las tres apps.
 ### Cambiado
 - **Bump 1.0.0** en las tres apps (TV 0.7.3 → 1.0.0, Web 0.7.1 → 1.0.0, Backend 0.5.1 → 1.0.0).
 - Backend: CORS y Socket.io ya no aceptan `origin: '*'`; leen `ALLOWED_ORIGINS` (coma-separados) desde el entorno.
-- Backend: declarado `engines.node >= 20.0.0` para que Fly.io use Node 20.
+- Backend: declarado `engines.node >= 20.0.0` (la imagen Docker usa `node:20-alpine`).
 - Web móvil: la URL del backend se inyecta vía `import.meta.env.VITE_BACKEND_URL` con fallback a `192.168.0.23:3001` para dev local.
 - TV app: `BACKEND_URL` y `WEB_URL` apuntan a las URLs HTTPS de producción.
 - TV app: `versionName` actualizado a `"1.0.0"` en `build.gradle`.
 - TV app (`AndroidManifest.xml`): `usesCleartextTraffic="false"` — ya no necesitamos HTTP plano porque el backend sirve HTTPS.
 
 ### Seguridad
-- Spotify Client Secret deja de viajar con cualquier artefacto distribuido: vive únicamente en `fly secrets` del backend.
+- Spotify Client Secret deja de viajar con cualquier artefacto distribuido: vive únicamente en las variables de entorno del backend en Render.
 - CORS cerrado al dominio público de la web móvil.
 
 ---

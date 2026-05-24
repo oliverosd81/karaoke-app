@@ -1,0 +1,21 @@
+# Infrastructure as Code para Render.
+# Render detecta este archivo en la raíz del repo al conectar el GitHub.
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: karaoke-onfire-api
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    region: frankfurt   # más cercano a España (Render no tiene aún Madrid)
+    plan: free          # Free: se duerme tras 15min de inactividad
+    healthCheckPath: /health
+    envVars:
+      - key: SPOTIFY_CLIENT_ID
+        sync: false     # marcar como secret en el dashboard
+      - key: SPOTIFY_CLIENT_SECRET
+        sync: false     # marcar como secret en el dashboard
+      - key: SPOTIFY_REDIRECT_URI
+        value: mykaraokeapp://callback
+      - key: ALLOWED_ORIGINS
+        value: https://karaoke-onfire.danidev.eu
