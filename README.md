@@ -31,7 +31,7 @@ Guests join the session by scanning a QR code displayed on the TV. From their mo
 
 | Variable | Required | Example |
 |---|---|---|
-| `PORT` | optional | `3001` (Fly injects its own) |
+| `PORT` | optional | `3001` (Render injects its own) |
 | `SPOTIFY_CLIENT_ID` | yes | from Spotify Developer Dashboard |
 | `SPOTIFY_CLIENT_SECRET` | yes | from Spotify Developer Dashboard |
 | `SPOTIFY_REDIRECT_URI` | yes | `mykaraokeapp://callback` |
