@@ -54,9 +54,6 @@ export default function App() {
   /** Indica si el socket está actualmente conectado al backend. */
   const [connected, setConnected] = useState(false)
 
-  /** Token de acceso de Spotify recibido desde el backend para hacer búsquedas. */
-  const [spotifyToken, setSpotifyToken] = useState(null)
-
   // ── ESTADO DE NOTIFICACIONES ──
   /**
    * true cuando el backend notifica que este usuario es el siguiente en cantar.
@@ -140,9 +137,6 @@ export default function App() {
     })
     socket.on('disconnect', () => setConnected(false))
 
-    // Token de Spotify enviado por el backend para que el cliente pueda buscar canciones
-    socket.on('spotify_token', ({ token }) => setSpotifyToken(token))
-
     // El backend avisa 35 s antes de que toque cantar: mostrar banner de aviso
     socket.on('you_are_next', ({ track }) => {
       setIsNext(true)
@@ -223,7 +217,6 @@ export default function App() {
       setLastSongResult(null)
       setIsNext(false)
       setNextTrack(null)
-      setSpotifyToken(null)
     })
 
     // Limpiar la conexión al desmontar el componente (HMR / cierre de pestaña)
@@ -269,7 +262,6 @@ export default function App() {
       userName={userName}
       socket={socket}
       backendUrl={BACKEND_URL}
-      spotifyToken={spotifyToken}
       isNext={isNext}
       nextTrack={nextTrack}
       onNextDismiss={() => setIsNext(false)}

@@ -154,12 +154,13 @@ app.get('/spotify/current', async (req, res) => {
 
 app.get('/spotify/search', async (req, res) => {
   const { q } = req.query
-  const token = spotifyToken || req.headers.authorization?.replace('Bearer ', '')
-  if (!token) return res.status(401).json({ error: 'No token' })
+  // SEGURIDAD (Vuln 1): solo se usa el token global server-side. No se acepta un
+  // token del cliente vía header para evitar inyección de tokens arbitrarios.
+  if (!spotifyToken) return res.status(401).json({ error: 'No token' })
   try {
     const response = await axios.get(
       `https://api.spotify.com/v1/search?q=${encodeURIComponent(q)}&type=track&limit=10`,
-      { headers: { Authorization: `Bearer ${token}` } }
+      { headers: { Authorization: `Bearer ${spotifyToken}` } }
     )
     res.json(response.data)
   } catch (err) {
@@ -551,9 +552,10 @@ io.on('connection', (socket) => {
       connectedClients.users.push({ socketId: socket.id, name })
       console.log('Usuario registrado:', name)
       io.to(connectedClients.tv).emit('user_joined', { name })
-      if (spotifyToken) {
-        socket.emit('spotify_token', { token: spotifyToken })
-      }
+      // SEGURIDAD (Vuln 1): NO se emite el access token de Spotify al móvil.
+      // El token concede scopes amplios (email, perfil, modify-playback) y vive
+      // server-side. Las búsquedas del móvil pasan por el proxy /spotify/search,
+      // que usa el token global del backend sin exponerlo al cliente.
       socket.emit('queue_updated', { queue: connectedClients.queue })
     }
   })

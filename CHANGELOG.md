@@ -12,6 +12,19 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.7] — 2026-05-30
+
+Corrige la primera de las 4 vulnerabilidades High detectadas en el backend público (issue #21): la filtración del access token de Spotify a través de Socket.io.
+
+### Seguridad
+- **Backend / Web móvil (Vuln 1 — High, `data_exposure`)**: el handler `register` emitía `socket.emit('spotify_token', { token })` a cualquier cliente que se registrara como `role: 'user'`. Como el backend está expuesto en internet sin autenticación, cualquiera podía conectarse al socket, registrarse y recibir el access token del dueño de la TV (con scopes de email, perfil, `streaming` y `user-modify-playback-state`), pudiendo leer su perfil y controlar su reproducción durante la vida del token. **Fix**: se elimina el evento `spotify_token`; el móvil ya no maneja el token y busca exclusivamente a través del proxy `/spotify/search`, que usa el token global server-side sin exponerlo. Además, `/spotify/search` deja de aceptar un token vía header `Authorization` para evitar la inyección de tokens arbitrarios.
+
+### Cambiado
+- **Documentación**: `AGENTS.md` actualizado al estado real del proyecto (todo en producción: backend en Render, web móvil en Netlify, TV app instalada como APK en el Fire TV); se retiran las IPs y comandos de desarrollo local como flujo principal y el evento `spotify_token` de la lista de eventos Socket.io.
+- **Bump versiones**: Backend `1.0.5 → 1.0.6`, Web móvil `1.0.2 → 1.0.3`. La TV app se queda en 1.0.5 (sin cambios de código).
+
+---
+
 ## [1.0.6] — 2026-05-24
 
 Renovación automática del token de Spotify cuando caduca (cada 1 h).

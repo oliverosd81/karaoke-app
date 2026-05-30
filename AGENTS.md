@@ -7,36 +7,43 @@ App de karaoke para Amazon Fire TV con React Native (react-native-tvos), backend
 
 ```
 karaoke-app/
-├── backend/         → Node.js + Express + Socket.io (puerto 3001)
-├── web-mobile/      → React + Vite (puerto 5173)
+├── backend/         → Node.js + Express + Socket.io
+├── web-mobile/      → React + Vite
 └── tvapp/           → React Native (react-native-tvos)
 ```
 
-## IPs de desarrollo
-- PC (desarrollo): `192.168.0.23`
-- Fire TV: `192.168.0.16` (cambia con cada reinicio del router)
-- Backend URL en tvapp: `http://192.168.0.23:3001`
-- Web móvil URL en tvapp/IdleScreen: `http://192.168.0.23:5173`
-- Backend URL en web-mobile: `http://192.168.0.23:3001`
+## Estado del proyecto: EN PRODUCCIÓN (todo en línea)
+El proyecto ya **no se levanta desde el ordenador**: los tres componentes están desplegados y en funcionamiento.
 
-## Comandos para levantar el proyecto
+| Componente | Dónde corre | URL / Acceso |
+|------------|-------------|--------------|
+| Backend | Render.com (Docker, región Frankfurt, plan Free) | `https://api.karaoke-onfire.danidev.eu` |
+| Web móvil | Netlify | `https://karaoke-onfire.danidev.eu` |
+| TV App | APK instalada en el Amazon Fire TV | App nativa en el dispositivo |
+
+- **Backend** → URL fija en [tvapp/src/utils/constants.js](tvapp/src/utils/constants.js) (`BACKEND_URL`). Config de infra en [render.yaml](render.yaml). El plan Free de Render **duerme tras 15 min de inactividad** (primera petición tras dormir tarda en responder).
+- **Web móvil** → la URL del backend se inyecta vía `VITE_BACKEND_URL` (definida en Netlify). Ver [web-mobile/.env.example](web-mobile/.env.example).
+- **TV App** → APK release ya instalada en el Fire TV, con la URL de producción del backend fijada. No requiere Metro ni ADB para uso normal.
+
+## Desarrollo local (opcional, solo si hay que depurar)
+Normalmente no es necesario porque todo está desplegado. Si en algún momento hace falta correr en local:
 
 ```bash
-# Terminal 1 — Backend
-cd backend && npm run dev
+# Backend
+cd backend && npm run dev          # puerto 3001
 
-# Terminal 2 — Metro (tvapp)
+# Web móvil
+cd web-mobile && npm run dev        # puerto 5173
+
+# TV App (Metro + Fire TV vía ADB) — solo para depurar la app nativa
 cd tvapp && npx react-native start --port 8082
-
-# Terminal 3 — Web móvil
-cd web-mobile && npm run dev
-
-# Terminal 4 — Fire TV (ADB)
-adb connect 192.168.0.16:5555
-adb -s 192.168.0.16:5555 reverse tcp:8082 tcp:8082
-adb -s 192.168.0.16:5555 shell am force-stop com.tvapp
-adb -s 192.168.0.16:5555 shell am start -n com.tvapp/.MainActivity -e "RCTDevServerURL" "http://192.168.0.23:8082"
+adb connect <IP_FIRE_TV>:5555
+adb -s <IP_FIRE_TV>:5555 reverse tcp:8082 tcp:8082
+adb -s <IP_FIRE_TV>:5555 shell am force-stop com.tvapp
+adb -s <IP_FIRE_TV>:5555 shell am start -n com.tvapp/.MainActivity -e "RCTDevServerURL" "http://<IP_PC>:8082"
 ```
+
+Para desarrollo local hay que apuntar las URLs (backend/web) a la IP del PC en lugar de las de producción.
 
 ## Notas importantes de desarrollo
 - Siempre usar `--legacy-peer-deps` al instalar paquetes en `tvapp/`
@@ -184,7 +191,6 @@ Archivo único con todo el servidor. Estructura principal:
 - `voting_window_closed`
 
 ### Backend → Móvil (específico)
-- `spotify_token` { token }
 - `you_are_next` { track }
 - `countdown_personal` { count }
 - `queue_limit_reached` { message }
@@ -220,7 +226,12 @@ Fix aplicado: delay de 17s antes del countdown del auto-avance.
 ## Próximos pasos
 1. Completar pruebas del sistema de votación
 2. Ajustes de UI (pendiente archivo .md con especificaciones)
-3. Build de producción:
-   - Backend → Railway o Render
-   - Web móvil → Netlify
-   - TV app → APK release con URLs de producción fijas
+3. Corregir las vulnerabilidades de seguridad del backend público (ver issue #21).
+   El backend está expuesto en internet sin autenticación; el despliegue público
+   destapó las 4 vulnerabilidades High. La Vuln 1 (filtración del token vía
+   Socket.io) ya está resuelta.
+
+### Build de producción — ✅ COMPLETADO
+- Backend → Render.com (Docker) — `https://api.karaoke-onfire.danidev.eu`
+- Web móvil → Netlify — `https://karaoke-onfire.danidev.eu`
+- TV app → APK release instalada en el Fire TV con URLs de producción fijas
