@@ -36,6 +36,38 @@ const urlSecret = new URLSearchParams(window.location.search).get('s')
 if (urlSecret) localStorage.setItem('karaoke_secret', urlSecret)
 const SESSION_SECRET = urlSecret || localStorage.getItem('karaoke_secret') || ''
 
+// ── PERSISTENCIA DEL NOMBRE (con expiración) ──
+/**
+ * El nombre del usuario se guarda en localStorage para rehidratar la sesión si
+ * el invitado cambia de app y vuelve. localStorage NO caduca por sí solo, así que
+ * sin un TTL el nombre persistía indefinidamente (p. ej. reaparecer con el nombre
+ * de una fiesta de la semana anterior). Lo guardamos junto a una marca de tiempo y
+ * lo descartamos pasadas 12 h.
+ */
+const NAME_STORAGE_KEY = 'karaoke_username'
+const NAME_TTL_MS = 12 * 60 * 60 * 1000 // 12 horas
+
+/** Lee el nombre persistido si sigue vigente; si caducó o es inválido, lo borra y devuelve null. */
+function loadStoredName() {
+  const raw = localStorage.getItem(NAME_STORAGE_KEY)
+  if (!raw) return null
+  try {
+    const { name, ts } = JSON.parse(raw)
+    if (typeof name === 'string' && typeof ts === 'number' && Date.now() - ts < NAME_TTL_MS) {
+      return name
+    }
+  } catch {
+    // Formato antiguo (texto plano) o JSON corrupto → descartar para forzar re-registro
+  }
+  localStorage.removeItem(NAME_STORAGE_KEY)
+  return null
+}
+
+/** Persiste el nombre con la marca de tiempo actual (reinicia la ventana de 12 h). */
+function saveStoredName(name) {
+  localStorage.setItem(NAME_STORAGE_KEY, JSON.stringify({ name, ts: Date.now() }))
+}
+
 // ── INSTANCIA DE SOCKET ──
 /**
  * Variable de módulo que almacena la instancia de Socket.io.
@@ -61,7 +93,7 @@ export default function App() {
    * si el usuario vuelve a la pestaña después de cambiar de app.
    * null si es la primera vez que entra o si borró la sesión.
    */
-  const [userName, setUserName] = useState(() => localStorage.getItem('karaoke_username'))
+  const [userName, setUserName] = useState(loadStoredName)
 
   /** Indica si el socket está actualmente conectado al backend. */
   const [connected, setConnected] = useState(false)
@@ -142,7 +174,7 @@ export default function App() {
        * Leemos directamente de localStorage (no del estado) para evitar
        * el problema de closure estático dentro del useEffect.
        */
-      const storedName = localStorage.getItem('karaoke_username')
+      const storedName = loadStoredName()
       if (storedName) {
         socket.emit('register', { role: 'user', name: storedName })
         // Rehidratar el estado de la canción en curso. Sin esto, tras cerrar y
@@ -225,7 +257,7 @@ export default function App() {
      * persistido, limpiar todos los estados de sesión y volver a JoinScreen.
      */
     socket.on('session_ended', () => {
-      localStorage.removeItem('karaoke_username')
+      localStorage.removeItem(NAME_STORAGE_KEY)
       setUserName(null)
       setQueue([])
       setCurrentSinger(null)
@@ -248,8 +280,9 @@ export default function App() {
    * @param {string} name - Nombre elegido por el usuario (ya sanitizado)
    */
   const handleJoin = (name) => {
-    // Persistir el nombre para recuperar la sesión si el usuario cambia de app
-    localStorage.setItem('karaoke_username', name)
+    // Persistir el nombre (con timestamp) para recuperar la sesión si el usuario
+    // cambia de app. Caduca a las 12 h (ver loadStoredName).
+    saveStoredName(name)
     socket.emit('register', { role: 'user', name })
     setUserName(name)
   }

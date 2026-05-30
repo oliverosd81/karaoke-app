@@ -12,6 +12,18 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.9] — 2026-05-30
+
+El nombre del invitado en la web móvil ahora caduca a las 12 h.
+
+### Corregido
+- **Web móvil**: el nombre se guardaba en `localStorage` sin expiración, así que persistía indefinidamente. Si la sesión terminaba con el móvil ya desconectado, el evento `session_ended` no llegaba y el nombre nunca se borraba: al escanear el QR días después, el invitado entraba auto-registrado con el nombre de una fiesta anterior, sin pasar por la pantalla de nombre. Ahora el nombre se guarda junto a una marca de tiempo (`{ name, ts }`) y se descarta pasadas **12 h** (`loadStoredName`/`saveStoredName`); los valores antiguos en texto plano también se descartan. El `localStorage` del secreto de sesión (`karaoke_secret`) no se ve afectado.
+
+### Cambiado
+- **Bump versiones**: Web móvil `1.0.4 → 1.0.5`.
+
+---
+
 ## [1.0.8] — 2026-05-30
 
 Cierra las 3 vulnerabilidades High restantes del backend público (issue #21) introduciendo un **secreto de sesión** compartido que autentica las superficies HTTP y Socket.io.
