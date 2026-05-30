@@ -31,8 +31,9 @@ import { styles } from './SearchScreen.styles'
  * @param {string}        props.backendUrl      - URL base del backend (para peticiones REST)
  * @param {string}        props.sessionSecret   - Secreto de sesión para la cabecera x-session-secret
  * @param {boolean}       props.isNext          - true si el usuario es el siguiente en la cola
+ * @param {boolean}       props.showNextBanner  - true mientras el banner superior debe verse (se auto-oculta a los 5 s)
  * @param {Object|null}   props.nextTrack       - Pista que le corresponde cantar (si isNext)
- * @param {Function}      props.onNextDismiss   - Callback para cerrar el banner "A continuación"
+ * @param {Function}      props.onNextDismiss   - Callback para cerrar el banner superior
  * @param {string|null}   props.queueError      - Mensaje de error de límite de cola
  * @param {number|null}   props.countdown       - Número del countdown personal (3, 2, 1) o null
  * @param {string|null}   props.currentSinger   - Nombre del cantante actual o null
@@ -42,7 +43,7 @@ import { styles } from './SearchScreen.styles'
  */
 export default function SearchScreen({
   userName, socket, backendUrl, sessionSecret,
-  isNext, nextTrack, onNextDismiss,
+  isNext, showNextBanner, nextTrack, onNextDismiss,
   queueError, countdown,
   currentSinger, votingWindow, lastSongResult, queue = [], onVote
 }) {
@@ -197,8 +198,8 @@ export default function SearchScreen({
         </div>
       )}
 
-      {/* Banner superior "¡Prepárate, eres el siguiente!" con la pista que toca */}
-      {isNext && (
+      {/* Banner superior "¡Prepárate, eres el siguiente!" — se auto-oculta a los 5 s */}
+      {showNextBanner && (
         <div style={styles.nextBanner}>
           <div style={styles.nextBannerContent}>
             <span style={styles.nextBannerIcon}>🎤</span>

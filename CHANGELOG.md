@@ -12,6 +12,16 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.11] — 2026-05-30
+
+El banner "eres el siguiente" de la web móvil se cierra solo a los 5 s.
+
+### Cambiado
+- **Web móvil**: el banner superior "¡Prepárate, eres el siguiente!" ahora se auto-oculta a los **5 s** (antes solo se cerraba con la ✕). Se separó su visibilidad en un estado propio (`showNextBanner`) para no afectar a la tarjeta persistente "A CONTINUACIÓN" del contenido, que sigue ligada a `isNext`.
+- **Bump versiones**: Web móvil `1.0.6 → 1.0.7`.
+
+---
+
 ## [1.0.10] — 2026-05-30
 
 Mejora de UX en la conexión de la web y se muestra la versión de la app en TV y web.

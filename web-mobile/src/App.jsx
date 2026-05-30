@@ -112,6 +112,13 @@ export default function App() {
    */
   const [isNext, setIsNext] = useState(false)
 
+  /**
+   * Controla solo la visibilidad del banner superior "¡Prepárate, eres el siguiente!".
+   * Se separa de `isNext` para poder auto-ocultar el banner a los 5 s sin afectar a
+   * la tarjeta persistente "A CONTINUACIÓN" del contenido (que sigue con `isNext`).
+   */
+  const [showNextBanner, setShowNextBanner] = useState(false)
+
   /** Datos de la pista que corresponde cantar al usuario cuando isNext es true. */
   const [nextTrack, setNextTrack] = useState(null)
 
@@ -208,6 +215,10 @@ export default function App() {
     socket.on('you_are_next', ({ track }) => {
       setIsNext(true)
       setNextTrack(track)
+      // El banner superior se muestra y se auto-oculta a los 5 s (la tarjeta
+      // "A CONTINUACIÓN" permanece mientras isNext siga activo).
+      setShowNextBanner(true)
+      setTimeout(() => setShowNextBanner(false), 5000)
     })
 
     // El usuario intentó añadir más canciones de las permitidas (límite: 2)
@@ -283,6 +294,7 @@ export default function App() {
       setVotingWindow(null)
       setLastSongResult(null)
       setIsNext(false)
+      setShowNextBanner(false)
       setNextTrack(null)
     })
 
@@ -332,8 +344,9 @@ export default function App() {
       backendUrl={BACKEND_URL}
       sessionSecret={SESSION_SECRET}
       isNext={isNext}
+      showNextBanner={showNextBanner}
       nextTrack={nextTrack}
-      onNextDismiss={() => setIsNext(false)}
+      onNextDismiss={() => setShowNextBanner(false)}
       queueError={queueError}
       countdown={countdown}
       currentSinger={currentSinger}
