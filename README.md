@@ -2,7 +2,7 @@
 
 > A real-time karaoke experience powered by Spotify — built for Fire TV with a mobile companion web app.
 
-![Version](https://img.shields.io/badge/version-1.0.0-brightgreen)
+![Version](https://img.shields.io/badge/version-1.0.8-brightgreen)
 ![React Native](https://img.shields.io/badge/React%20Native-TVOS-blue)
 ![Node.js](https://img.shields.io/badge/Node.js-v20-green)
 ![Spotify](https://img.shields.io/badge/Spotify-Connect%20API-1db954)
@@ -36,6 +36,7 @@ Guests join the session by scanning a QR code displayed on the TV. From their mo
 | `SPOTIFY_CLIENT_SECRET` | yes | from Spotify Developer Dashboard |
 | `SPOTIFY_REDIRECT_URI` | yes | `mykaraokeapp://callback` |
 | `ALLOWED_ORIGINS` | yes | `https://karaoke-onfire.danidev.eu` |
+| `SESSION_SECRET` | yes (prod) | shared secret — must match the TV build (see [Security](#security)) |
 
 **Web mobile** (`web-mobile/.env` locally, Netlify env in production):
 
@@ -43,17 +44,37 @@ Guests join the session by scanning a QR code displayed on the TV. From their mo
 |---|---|---|
 | `VITE_BACKEND_URL` | yes | `https://api.karaoke-onfire.danidev.eu` |
 
-**TV app** (`tvapp/.env` for SPOTIFY_CLIENT_ID; backend/web URLs hardcoded in `tvapp/src/utils/constants.js` and `tvapp/src/screens/IdleScreen.jsx`):
+> The web app does **not** take the session secret as an env var — it receives it from the QR URL (`?s=...`) and persists it in `localStorage`.
+
+**TV app** (`tvapp/.env` for SPOTIFY_CLIENT_ID and SESSION_SECRET; backend/web URLs hardcoded in `tvapp/src/utils/constants.js` and `tvapp/src/screens/IdleScreen.jsx`):
 
 | Variable | Required | Example |
 |---|---|---|
 | `SPOTIFY_CLIENT_ID` | yes | from Spotify Developer Dashboard |
+| `SESSION_SECRET` | yes (prod) | must match the backend's `SESSION_SECRET` (see [Security](#security)) |
 
 ### Deploy
 
-- **Backend (Render Free)**: connect this repo at [render.com](https://render.com); Render auto-detects `render.yaml` and creates the service. Fill the secret env vars (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`) in the dashboard. Then Settings → Custom Domains → add `api.karaoke-onfire.danidev.eu` and copy the CNAME target into your `danidev.eu` DNS. **Note**: free tier sleeps after 15min of inactivity — first request after sleep takes ~30-50s to wake up.
+- **Backend (Render Free)**: connect this repo at [render.com](https://render.com); Render auto-detects `render.yaml` and creates the service. Fill the secret env vars (`SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET`, `SESSION_SECRET`) in the dashboard. Then Settings → Custom Domains → add `api.karaoke-onfire.danidev.eu` and copy the CNAME target into your `danidev.eu` DNS. **Note**: free tier sleeps after 15min of inactivity — first request after sleep takes ~30-50s to wake up.
 - **Web mobile (Netlify)**: Add a new site from GitHub, `netlify.toml` (committed) handles build settings, set `VITE_BACKEND_URL` env var, add custom domain `karaoke-onfire.danidev.eu` with CNAME to `<site>.netlify.app`.
-- **TV app (APK)**: generate release keystore with `keytool` (outside the repo), add credentials to `~/.gradle/gradle.properties` (`KARAOKE_UPLOAD_STORE_FILE`, `KARAOKE_UPLOAD_KEY_ALIAS`, `KARAOKE_UPLOAD_STORE_PASSWORD`, `KARAOKE_UPLOAD_KEY_PASSWORD`), then `cd tvapp/android && ./gradlew assembleRelease` and `adb install app/build/outputs/apk/release/app-release.apk`.
+- **TV app (APK)**: set `SESSION_SECRET` in `tvapp/.env` (must match the backend). Generate release keystore with `keytool` (outside the repo), add credentials to `~/.gradle/gradle.properties` (`KARAOKE_UPLOAD_STORE_FILE`, `KARAOKE_UPLOAD_KEY_ALIAS`, `KARAOKE_UPLOAD_STORE_PASSWORD`, `KARAOKE_UPLOAD_KEY_PASSWORD`), then `cd tvapp/android && ./gradlew assembleRelease` and `adb install app/build/outputs/apk/release/app-release.apk`.
+
+### Security
+
+The backend is publicly reachable, so every surface (HTTP and Socket.io) is authenticated with a shared **session secret** (`SESSION_SECRET`):
+
+- The **backend** requires the `x-session-secret` header on all `/spotify/*` routes and the secret in `handshake.auth.secret` for every socket connection. `play_with_countdown` additionally checks that the caller is the registered TV (`socket.id === connectedClients.tv`).
+- The **TV app** carries the secret in its build (`tvapp/.env`) and sends it on every request. It also embeds the secret in the QR code (`?s=...`).
+- **Guests** receive the secret by scanning the QR; the web app persists it in `localStorage`. Anyone who never saw the QR cannot use the API.
+- The backend is **fail-open** when `SESSION_SECRET` is unset, which enables a **phased rollout**.
+
+> ⚠️ **Phased rollout (mandatory order)** — setting `SESSION_SECRET` on Render is what *activates* enforcement, so do it last:
+> 1. Deploy the backend (no env var yet → fail-open).
+> 2. Rebuild + reinstall the TV APK with `SESSION_SECRET`.
+> 3. Deploy the web app.
+> 4. Set `SESSION_SECRET` on Render — **identical** to the value baked into the TV build.
+>
+> The TV's `SESSION_SECRET` and Render's must match exactly. Changing it requires rebuilding the TV APK.
 
 ---
 
@@ -107,7 +128,7 @@ Fire TV App  ←──WebSocket──→  Backend Server  ←──WebSocket─�
 - Spotify Connect API proxy (play, pause, next, previous, search, devices)
 - Real-time queue management via Socket.io
 - 1-second polling of currently playing track
-- Token broadcast to mobile clients on registration
+- Session-secret authentication on all HTTP and Socket.io surfaces (the Spotify token never leaves the server)
 
 ### Planned Features (Roadmap)
 - [ ] Animated countdown before each song
@@ -205,9 +226,10 @@ SPOTIFY_CLIENT_SECRET=your_client_secret_here
 SPOTIFY_REDIRECT_URI=mykaraokeapp://callback
 PORT=3001
 ALLOWED_ORIGINS=*
+SESSION_SECRET=your_shared_secret_here
 ```
 
-> In production, set `ALLOWED_ORIGINS=https://karaoke-onfire.danidev.eu` (comma-separated for multiple).
+> In production, set `ALLOWED_ORIGINS=https://karaoke-onfire.danidev.eu` (comma-separated for multiple). `SESSION_SECRET` must be identical to the one baked into the TV build (see [Security](#security)); leave it unset locally to keep the backend fail-open during development.
 
 Start the server:
 ```bash
@@ -241,7 +263,10 @@ npm install --legacy-peer-deps
 Create `.env` in the `tvapp/` root:
 ```env
 SPOTIFY_CLIENT_ID=your_client_id_here
+SESSION_SECRET=your_shared_secret_here
 ```
+
+> `SESSION_SECRET` must match the backend's. Changing it requires rebuilding the APK. Generate one with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
 
 For local development against your dev backend, **temporarily** change the URLs in `src/utils/constants.js` and `src/screens/IdleScreen.jsx`:
 
