@@ -98,6 +98,13 @@ export default function App() {
   /** Indica si el socket está actualmente conectado al backend. */
   const [connected, setConnected] = useState(false)
 
+  /**
+   * true si el backend rechazó la conexión por falta de secreto de sesión
+   * (handshake `unauthorized`). Ocurre al abrir la web sin escanear el QR.
+   * Sirve para mostrar un mensaje claro en vez de un "Conectando..." infinito.
+   */
+  const [authError, setAuthError] = useState(false)
+
   // ── ESTADO DE NOTIFICACIONES ──
   /**
    * true cuando el backend notifica que este usuario es el siguiente en cantar.
@@ -163,6 +170,7 @@ export default function App() {
     // Eventos de conexión básicos
     socket.on('connect', () => {
       setConnected(true)
+      setAuthError(false)
       /**
        * Re-registrar al usuario automáticamente en cada (re)conexión.
        * Esto cubre dos casos:
@@ -184,6 +192,17 @@ export default function App() {
       }
     })
     socket.on('disconnect', () => setConnected(false))
+
+    /**
+     * El backend rechaza el handshake con Error('unauthorized') cuando el socket
+     * no envía un secreto de sesión válido (io.use). socket.io-client propaga ese
+     * mensaje en `err.message`. Distinguimos ese caso (falta el QR) de otros
+     * errores transitorios (p. ej. Render Free despertando), que se mantienen como
+     * "Conectando...".
+     */
+    socket.on('connect_error', (err) => {
+      if (err.message === 'unauthorized') setAuthError(true)
+    })
 
     // El backend avisa 35 s antes de que toque cantar: mostrar banner de aviso
     socket.on('you_are_next', ({ track }) => {
@@ -302,7 +321,7 @@ export default function App() {
 
   // Pantalla de entrada: el usuario todavía no ha introducido su nombre
   if (!userName) {
-    return <JoinScreen onJoin={handleJoin} connected={connected} />
+    return <JoinScreen onJoin={handleJoin} connected={connected} authError={authError} />
   }
 
   // Pantalla principal: se pasa todo el estado global como props

@@ -15,6 +15,7 @@
 
 import { useState } from 'react'
 import { styles } from './JoinScreen.styles'
+import { version as APP_VERSION } from '../../package.json'
 
 /**
  * Pantalla de unión a la sesión.
@@ -22,8 +23,9 @@ import { styles } from './JoinScreen.styles'
  * @param {Object}   props
  * @param {Function} props.onJoin     - Callback que recibe el nombre y registra al usuario
  * @param {boolean}  props.connected  - true si el socket está conectado al backend
+ * @param {boolean}  props.authError  - true si el backend rechazó la conexión por falta de secreto (sin QR)
  */
-export default function JoinScreen({ onJoin, connected }) {
+export default function JoinScreen({ onJoin, connected, authError }) {
   // ── ESTADO LOCAL ──
   /** Valor actual del campo de texto con el nombre del usuario. */
   const [name, setName] = useState('')
@@ -51,6 +53,13 @@ export default function JoinScreen({ onJoin, connected }) {
       {/* Instrucción breve para el usuario */}
       <p style={styles.subtitle}>Introduce tu nombre para unirte</p>
 
+      {/* Aviso cuando el backend rechaza por falta de secreto (web abierta sin el QR) */}
+      {authError && (
+        <p style={styles.authError}>
+          🔒 No se pudo conectar. Escanea el QR de la TV para unirte a la sesión.
+        </p>
+      )}
+
       {/* Formulario de nombre */}
       <form onSubmit={handleSubmit} style={styles.form}>
         <input
@@ -77,8 +86,11 @@ export default function JoinScreen({ onJoin, connected }) {
 
       {/* Indicador de estado de conexión al backend */}
       <p style={styles.status}>
-        {connected ? '🟢 Conectado' : '🔴 Conectando...'}
+        {connected ? '🟢 Conectado' : authError ? '🔴 Sin conexión' : '🔴 Conectando...'}
       </p>
+
+      {/* Versión de la app */}
+      <p style={styles.version}>v{APP_VERSION}</p>
     </div>
   )
 }

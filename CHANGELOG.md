@@ -12,6 +12,20 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.10] — 2026-05-30
+
+Mejora de UX en la conexión de la web y se muestra la versión de la app en TV y web.
+
+### Añadido
+- **Web móvil**: cuando el backend rechaza el handshake por falta de secreto de sesión (al abrir la web sin escanear el QR, p. ej. desde el ordenador), la `JoinScreen` ahora muestra un mensaje claro — *"🔒 No se pudo conectar. Escanea el QR de la TV para unirte"* — en lugar de quedarse en "Conectando..." indefinidamente. Se distingue el error `unauthorized` de los cortes transitorios (Render Free despertando) leyendo `err.message` del evento `connect_error`.
+- **TV app**: la `IdleScreen` muestra la versión de la app (`vX.Y.Z`) en la esquina inferior derecha.
+- **Web móvil**: la `JoinScreen` muestra la versión de la app en la esquina inferior derecha.
+
+### Cambiado
+- **Bump versiones**: Web móvil `1.0.5 → 1.0.6`, TV app `1.0.6 → 1.0.7` (`versionCode 7 → 8`).
+
+---
+
 ## [1.0.9] — 2026-05-30
 
 El nombre del invitado en la web móvil ahora caduca a las 12 h.

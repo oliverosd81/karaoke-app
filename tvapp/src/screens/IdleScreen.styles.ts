@@ -128,4 +128,13 @@ export const styles = StyleSheet.create({
     textShadowColor: COLORS.neonCyan,
     textShadowRadius: 8,
   },
+
+  /** Etiqueta discreta con la versión de la app, anclada en la esquina inferior derecha. */
+  versionLabel: {
+    position: 'absolute',
+    bottom: 12,
+    right: 16,
+    fontSize: FONTS.small,
+    color: COLORS.textMuted,
+  },
 })

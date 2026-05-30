@@ -90,4 +90,25 @@ export const styles = {
     fontSize: '0.8rem',
     margin: 0,
   },
+
+  /** Mensaje de error cuando el backend rechaza la conexión por falta de secreto. */
+  authError: {
+    color: '#ff6e84',
+    fontSize: '0.9rem',
+    fontWeight: 600,
+    margin: '0 0 0.25rem',
+    maxWidth: 320,
+    textAlign: 'center',
+    lineHeight: 1.4,
+  },
+
+  /** Versión de la app, anclada discretamente en la parte inferior de la pantalla. */
+  version: {
+    position: 'fixed',
+    bottom: '0.75rem',
+    right: '0.75rem',
+    color: '#76747c',
+    fontSize: '0.7rem',
+    margin: 0,
+  },
 }

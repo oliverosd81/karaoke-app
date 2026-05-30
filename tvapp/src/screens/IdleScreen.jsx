@@ -17,6 +17,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { View, Text, FlatList, Animated } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
 import { COLORS, SESSION_SECRET } from '../utils/constants'
+import { version as APP_VERSION } from '../../package.json'
 import { styles } from './IdleScreen.styles'
 import { getDevices } from '../services/spotify'
 import { getSocket } from '../services/socket'
@@ -293,6 +294,9 @@ export default function IdleScreen() {
         <CountdownOverlay />
         {/* Banner inferior: muestra "A continuación" cuando queda ~60s de canción */}
         <NextUpBanner />
+
+        {/* Versión de la app (esquina inferior derecha) */}
+        <Text style={styles.versionLabel}>v{APP_VERSION}</Text>
       </View>
     </NeonBackground>
   )
