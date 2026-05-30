@@ -19,3 +19,8 @@ services:
         value: mykaraokeapp://callback
       - key: ALLOWED_ORIGINS
         value: https://karaoke-onfire.danidev.eu
+      - key: SESSION_SECRET
+        sync: false     # secret (Vulns 2/3/4). DEBE coincidir con el SESSION_SECRET
+                        # del build de la TV (tvapp/.env). Definirlo ACTIVA la
+                        # autenticación de /spotify/* y del socket — hacerlo solo
+                        # tras desplegar la TV y la web con el secreto.

@@ -24,6 +24,18 @@ import SearchScreen from './screens/SearchScreen'
  */
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://192.168.0.23:3001'
 
+// ── SECRETO DE SESIÓN ──
+/**
+ * Secreto de sesión que autoriza al invitado frente al backend (Vulns 2/3, issue #21).
+ * Llega en la URL del QR (?s=...). Se persiste en localStorage para sobrevivir a
+ * recargas y reaperturas del navegador (el invitado ya no tiene el QR delante).
+ * Quien abre la web sin escanear el QR no tendrá secreto y el backend lo rechazará
+ * cuando SESSION_SECRET esté activo en producción.
+ */
+const urlSecret = new URLSearchParams(window.location.search).get('s')
+if (urlSecret) localStorage.setItem('karaoke_secret', urlSecret)
+const SESSION_SECRET = urlSecret || localStorage.getItem('karaoke_secret') || ''
+
 // ── INSTANCIA DE SOCKET ──
 /**
  * Variable de módulo que almacena la instancia de Socket.io.
@@ -110,7 +122,11 @@ export default function App() {
   // ── EFECTOS: CONEXIÓN Y EVENTOS SOCKET ──
   useEffect(() => {
     // Crear la conexión forzando transporte WebSocket (evita polling HTTP)
-    socket = io(BACKEND_URL, { transports: ['websocket'] })
+    socket = io(BACKEND_URL, {
+      transports: ['websocket'],
+      // Secreto de sesión validado por io.use() en el backend (Vulns 1/4)
+      auth: { secret: SESSION_SECRET },
+    })
 
     // Eventos de conexión básicos
     socket.on('connect', () => {
@@ -262,6 +278,7 @@ export default function App() {
       userName={userName}
       socket={socket}
       backendUrl={BACKEND_URL}
+      sessionSecret={SESSION_SECRET}
       isNext={isNext}
       nextTrack={nextTrack}
       onNextDismiss={() => setIsNext(false)}

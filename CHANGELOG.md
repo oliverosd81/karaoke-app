@@ -12,6 +12,26 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.8] — 2026-05-30
+
+Cierra las 3 vulnerabilidades High restantes del backend público (issue #21) introduciendo un **secreto de sesión** compartido que autentica las superficies HTTP y Socket.io.
+
+### Seguridad
+- **Backend (Vuln 2 — High, `broken_authentication`)**: las rutas `/spotify/*` (`play`, `pause`, `next`, `previous`, `devices`, `current`, `search`) estaban expuestas en internet sin autenticación; cualquiera podía controlar la reproducción del dueño con `curl`. **Fix**: middleware `requireSessionSecret` que exige la cabecera `x-session-secret` en todas las rutas `/spotify/*`.
+- **Backend (Vuln 3 — High, `session_takeover`)**: `POST /spotify/token` aceptaba un `access_token` arbitrario sin auth, permitiendo inyectar el token del atacante o romper la sesión. **Fix**: queda cubierto por el mismo middleware `requireSessionSecret`.
+- **Backend (Vuln 4 — High, `authorization_bypass`)**: el handler Socket.io `play_with_countdown` no comprobaba el origen; cualquier socket podía reproducir URIs arbitrarias saltándose la cola. **Fix**: `if (socket.id !== connectedClients.tv) return` (mismo patrón que `disconnect`), más validación del handshake del socket vía `io.use()` que exige el secreto en `handshake.auth.secret`.
+- **Modelo de confianza**: el secreto lo lleva la TV en su build (`tvapp/.env` → `@env`) y los invitados lo reciben en la URL del QR (`?s=...`), que la web persiste en `localStorage`. Un atacante anónimo que nunca vio el QR no obtiene el secreto. El backend hace **fail-open** si `SESSION_SECRET` no está definido, para permitir un despliegue por fases.
+
+### Cambiado
+- **Backend**: nueva env var `SESSION_SECRET` (documentada en `render.yaml`). Definirla **activa** la autenticación; hacerlo solo tras desplegar la TV y la web con el secreto.
+- **TV app**: `tvapp/.env` incorpora `SESSION_SECRET`; el secreto se envía en el handshake del socket y en la cabecera `x-session-secret` de las llamadas `/spotify/*`; el QR de `IdleScreen` ahora codifica `?s=<secreto>`.
+- **Web móvil**: lee el secreto de `?s=` (lo persiste en `localStorage`), lo manda en el handshake del socket y en la búsqueda.
+- **Bump versiones**: Backend `1.0.6 → 1.0.7`, Web móvil `1.0.3 → 1.0.4`, TV app `1.0.5 → 1.0.6` (`versionCode 6 → 7`).
+
+> **Despliegue por fases (orden obligatorio):** 1) desplegar backend (sin la env var aún → fail-open), 2) rebuild + reinstalar el APK de la TV con `SESSION_SECRET`, 3) deploy de la web, 4) definir `SESSION_SECRET` en Render (idéntico al de la TV) para activar la validación.
+
+---
+
 ## [1.0.7] — 2026-05-30
 
 Corrige la primera de las 4 vulnerabilidades High detectadas en el backend público (issue #21): la filtración del access token de Spotify a través de Socket.io.

@@ -16,7 +16,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { View, Text, FlatList, Animated } from 'react-native'
 import QRCode from 'react-native-qrcode-svg'
-import { COLORS } from '../utils/constants'
+import { COLORS, SESSION_SECRET } from '../utils/constants'
 import { styles } from './IdleScreen.styles'
 import { getDevices } from '../services/spotify'
 import { getSocket } from '../services/socket'
@@ -28,8 +28,15 @@ import CountdownOverlay from '../components/CountdownOverlay'
 
 // ── CONSTANTES ────────────────────────────────────────────────────────────────
 
-/** URL de la web móvil que se codifica en el QR para que los usuarios se unan. */
+/** URL de la web móvil que se muestra como texto de referencia bajo el QR. */
 const WEB_URL = 'https://karaoke-onfire.danidev.eu'
+
+/**
+ * URL real codificada en el QR. Incluye el secreto de sesión (?s=...) para que
+ * los invitados que lo escanean queden autorizados frente al backend (Vulns 2/3,
+ * issue #21). Quien no escanea el QR no obtiene el secreto y no puede usar la API.
+ */
+const JOIN_URL = SESSION_SECRET ? `${WEB_URL}?s=${encodeURIComponent(SESSION_SECRET)}` : WEB_URL
 
 // ── COMPONENTE PRINCIPAL ──────────────────────────────────────────────────────
 
@@ -266,9 +273,9 @@ export default function IdleScreen() {
               },
             ]}
           >
-            {/* Código QR que apunta a la URL de la web móvil */}
+            {/* Código QR que apunta a la web móvil con el secreto de sesión */}
             <QRCode
-              value={WEB_URL}
+              value={JOIN_URL}
               size={200}
               backgroundColor={COLORS.surface}
               color={COLORS.text}

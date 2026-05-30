@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client'
-import { BACKEND_URL } from '../utils/constants'
+import { BACKEND_URL, SESSION_SECRET } from '../utils/constants'
 import { sendTokenToBackend, refreshAccessToken } from './spotify'
 
 let socket = null
@@ -9,6 +9,8 @@ export const connectSocket = () => {
 
   socket = io(BACKEND_URL, {
     transports: ['websocket'],
+    // Secreto de sesión validado por io.use() en el backend (Vulns 1/4)
+    auth: { secret: SESSION_SECRET },
     reconnection: true,
     reconnectionAttempts: 5,
     reconnectionDelay: 2000,

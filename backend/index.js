@@ -11,12 +11,46 @@ const server = http.createServer(app)
 const rawOrigins = process.env.ALLOWED_ORIGINS || '*'
 const allowedOrigins = rawOrigins === '*' ? '*' : rawOrigins.split(',').map(o => o.trim())
 
+// ── SECRETO DE SESIÓN (Vulns 2, 3 y 4 — issue #21) ──────────────────────────
+// Credencial compartida que autentica a los clientes legítimos frente al backend
+// público: la TV la lleva en su build (.env) y los invitados la reciben en la URL
+// del QR (?s=...). Sin esto, cualquiera en internet podía llamar a /spotify/* con
+// curl, sobrescribir el token o conectarse al socket para abusar de eventos.
+//
+// FAIL-OPEN si no está configurado: permite un despliegue por fases sin romper la
+// producción. Orden recomendado: desplegar backend → rebuild/reinstalar TV con el
+// secreto → deploy web → y por último definir SESSION_SECRET en Render para activar
+// la validación (en ese momento los clientes antiguos sin secreto dejan de pasar).
+const SESSION_SECRET = process.env.SESSION_SECRET || null
+if (!SESSION_SECRET) {
+  console.warn('[SEGURIDAD] SESSION_SECRET no definido — /spotify/* y el socket quedan SIN autenticación. Definir en producción.')
+}
+
 const io = new Server(server, {
   cors: { origin: allowedOrigins }
 })
 
+// Autenticación del handshake de Socket.io: solo se aceptan sockets que envíen el
+// secreto en handshake.auth.secret. Cierra las conexiones anónimas que permitían
+// filtrar el token (Vuln 1) y abusar de eventos sensibles como play_with_countdown.
+io.use((socket, next) => {
+  if (!SESSION_SECRET) return next()
+  if (socket.handshake.auth?.secret === SESSION_SECRET) return next()
+  next(new Error('unauthorized'))
+})
+
 app.use(cors({ origin: allowedOrigins }))
 app.use(express.json())
+
+// Middleware de autenticación para todas las rutas /spotify/*. Exige el secreto en
+// la cabecera 'x-session-secret'. Cierra Vuln 2 (endpoints sin auth) y Vuln 3
+// (sobrescritura del token vía POST /spotify/token), explotables con curl.
+function requireSessionSecret(req, res, next) {
+  if (!SESSION_SECRET) return next()
+  if (req.get('x-session-secret') === SESSION_SECRET) return next()
+  res.status(401).json({ error: 'Unauthorized' })
+}
+app.use('/spotify', requireSessionSecret)
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }))
 
@@ -618,6 +652,11 @@ io.on('connection', (socket) => {
   })
 
   socket.on('play_with_countdown', async ({ track, userName }) => {
+    // SEGURIDAD (Vuln 4): solo la TV registrada puede iniciar reproducción. Sin
+    // esto cualquier socket podía reproducir URIs arbitrarias en la cuenta del
+    // dueño, saltándose cola, límites por usuario y rotación. Mismo patrón que
+    // el handler 'disconnect'.
+    if (socket.id !== connectedClients.tv) return
     const userSocket = connectedClients.users.find(u => u.name === userName)
     startCountdown(userSocket?.socketId)
 

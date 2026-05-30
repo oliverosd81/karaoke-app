@@ -75,6 +75,20 @@ Para desarrollo local hay que apuntar las URLs (backend/web) a la IP del PC en l
 - Requiere Spotify Premium para reproducción
 - El Web Playback SDK NO funciona en WebView de Android — se usa Spotify Connect API
 
+## Seguridad — secreto de sesión (issue #21)
+El backend es público y antes no autenticaba ninguna superficie. Se introdujo un
+`SESSION_SECRET` compartido que autentica la TV y a los invitados:
+- **Backend**: env var `SESSION_SECRET` (Render). Middleware `requireSessionSecret`
+  exige la cabecera `x-session-secret` en `/spotify/*`; `io.use()` exige el secreto
+  en `handshake.auth.secret`. `play_with_countdown` valida `socket.id === connectedClients.tv`.
+  **Fail-open** si la env var no está definida (permite despliegue por fases).
+- **TV app**: `SESSION_SECRET` en `tvapp/.env` (vía `@env`). Va en el handshake del
+  socket, en la cabecera de las llamadas `/spotify/*`, y se inyecta en el QR (`?s=...`).
+- **Web móvil**: lee el secreto de `?s=` en la URL del QR, lo persiste en `localStorage`,
+  y lo envía en el handshake y en la búsqueda.
+- ⚠️ El `SESSION_SECRET` de la TV (`tvapp/.env`) y el de Render **deben coincidir**.
+  Cambiarlo obliga a rebuildear el APK de la TV.
+
 ## Features implementados
 
 ### TV App (tvapp)
@@ -226,10 +240,11 @@ Fix aplicado: delay de 17s antes del countdown del auto-avance.
 ## Próximos pasos
 1. Completar pruebas del sistema de votación
 2. Ajustes de UI (pendiente archivo .md con especificaciones)
-3. Corregir las vulnerabilidades de seguridad del backend público (ver issue #21).
-   El backend está expuesto en internet sin autenticación; el despliegue público
-   destapó las 4 vulnerabilidades High. La Vuln 1 (filtración del token vía
-   Socket.io) ya está resuelta.
+3. Vulnerabilidades de seguridad del backend público (issue #21): **las 4 Vulns
+   High están resueltas** (Vuln 1 filtración del token; Vulns 2/3/4 vía el secreto
+   de sesión — ver sección "Seguridad — secreto de sesión"). Pendiente: completar
+   el despliegue por fases y definir `SESSION_SECRET` en Render para activar la
+   validación.
 
 ### Build de producción — ✅ COMPLETADO
 - Backend → Render.com (Docker) — `https://api.karaoke-onfire.danidev.eu`

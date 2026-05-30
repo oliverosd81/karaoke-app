@@ -16,8 +16,16 @@
 export const BACKEND_URL = 'https://api.karaoke-onfire.danidev.eu'
 
 // ── IMPORTACIÓN DE VARIABLES DE ENTORNO ─────────────────────────────────────
-// El Client ID de Spotify se lee desde el archivo tvapp/.env mediante babel-plugin-transform-inline-environment-variables
-import { SPOTIFY_CLIENT_ID } from '@env'
+// El Client ID de Spotify y el secreto de sesión se leen desde tvapp/.env vía
+// react-native-dotenv (módulo '@env'). Recordá rebuildear el APK tras cambiarlos.
+import { SPOTIFY_CLIENT_ID, SESSION_SECRET as ENV_SESSION_SECRET } from '@env'
+
+// ── SECRETO DE SESIÓN ────────────────────────────────────────────────────────
+// Credencial compartida con el backend (Vulns 2/3/4, issue #21). Se envía en el
+// handshake del socket y en la cabecera 'x-session-secret' de las llamadas
+// /spotify/*, y se inyecta en la URL del QR para autorizar a los invitados.
+// DEBE coincidir con la env var SESSION_SECRET del backend en Render.
+export const SESSION_SECRET = ENV_SESSION_SECRET
 
 // ── CONFIGURACIÓN DE SPOTIFY OAUTH ──────────────────────────────────────────
 /**

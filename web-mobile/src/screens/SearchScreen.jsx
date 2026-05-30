@@ -29,6 +29,7 @@ import { styles } from './SearchScreen.styles'
  * @param {string}        props.userName        - Nombre del usuario en la sesión
  * @param {Object}        props.socket          - Instancia de Socket.io ya conectada
  * @param {string}        props.backendUrl      - URL base del backend (para peticiones REST)
+ * @param {string}        props.sessionSecret   - Secreto de sesión para la cabecera x-session-secret
  * @param {boolean}       props.isNext          - true si el usuario es el siguiente en la cola
  * @param {Object|null}   props.nextTrack       - Pista que le corresponde cantar (si isNext)
  * @param {Function}      props.onNextDismiss   - Callback para cerrar el banner "A continuación"
@@ -40,7 +41,7 @@ import { styles } from './SearchScreen.styles'
  * @param {Function}      props.onVote          - Callback que envía el voto al backend via socket
  */
 export default function SearchScreen({
-  userName, socket, backendUrl,
+  userName, socket, backendUrl, sessionSecret,
   isNext, nextTrack, onNextDismiss,
   queueError, countdown,
   currentSinger, votingWindow, lastSongResult, queue = [], onVote
@@ -111,6 +112,7 @@ export default function SearchScreen({
   /**
    * Realiza la búsqueda de canciones en Spotify a través del proxy del backend.
    * El backend usa su token global server-side; el cliente nunca lo maneja.
+   * Envía el secreto de sesión en la cabecera x-session-secret (Vuln 2).
    *
    * @param {React.FormEvent} e - Evento de submit del formulario de búsqueda
    */
@@ -120,7 +122,8 @@ export default function SearchScreen({
     setLoading(true)
     try {
       const res = await fetch(
-        `${backendUrl}/spotify/search?q=${encodeURIComponent(query)}`
+        `${backendUrl}/spotify/search?q=${encodeURIComponent(query)}`,
+        { headers: { 'x-session-secret': sessionSecret } }
       )
       const data = await res.json()
       // Extraer el array de pistas; si la respuesta no tiene items, usar array vacío

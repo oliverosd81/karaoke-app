@@ -1,5 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { BACKEND_URL, SPOTIFY_CONFIG } from '../utils/constants'
+import { BACKEND_URL, SPOTIFY_CONFIG, SESSION_SECRET } from '../utils/constants'
+
+// Cabecera de autenticación exigida por el backend en todas las rutas /spotify/*
+// (Vulns 2/3, issue #21). Sin ella el backend responde 401 cuando SESSION_SECRET
+// está activo en producción.
+const SESSION_HEADER = { 'x-session-secret': SESSION_SECRET }
 
 const STORAGE_KEYS = {
   accessToken: 'spotify_access_token',
@@ -60,43 +65,46 @@ export const sendTokenToBackend = async () => {
   if (!token) return
   await fetch(`${BACKEND_URL}/spotify/token`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...SESSION_HEADER },
     body: JSON.stringify({ access_token: token }),
   })
 }
 
 export const getDevices = async () => {
-  const response = await fetch(`${BACKEND_URL}/spotify/devices`)
+  const response = await fetch(`${BACKEND_URL}/spotify/devices`, { headers: SESSION_HEADER })
   return response.json()
 }
 
 export const playTrack = async (uri, device_id) => {
   await fetch(`${BACKEND_URL}/spotify/play`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...SESSION_HEADER },
     body: JSON.stringify({ uri, device_id }),
   })
 }
 
 export const pausePlayback = async () => {
-  await fetch(`${BACKEND_URL}/spotify/pause`, { method: 'POST' })
+  await fetch(`${BACKEND_URL}/spotify/pause`, { method: 'POST', headers: SESSION_HEADER })
 }
 
 export const nextTrack = async () => {
-  await fetch(`${BACKEND_URL}/spotify/next`, { method: 'POST' })
+  await fetch(`${BACKEND_URL}/spotify/next`, { method: 'POST', headers: SESSION_HEADER })
 }
 
 export const previousTrack = async () => {
-  await fetch(`${BACKEND_URL}/spotify/previous`, { method: 'POST' })
+  await fetch(`${BACKEND_URL}/spotify/previous`, { method: 'POST', headers: SESSION_HEADER })
 }
 
 export const getCurrentTrack = async () => {
-  const response = await fetch(`${BACKEND_URL}/spotify/current`)
+  const response = await fetch(`${BACKEND_URL}/spotify/current`, { headers: SESSION_HEADER })
   return response.json()
 }
 
 export const searchTracks = async (query) => {
-  const response = await fetch(`${BACKEND_URL}/spotify/search?q=${encodeURIComponent(query)}`)
+  const response = await fetch(
+    `${BACKEND_URL}/spotify/search?q=${encodeURIComponent(query)}`,
+    { headers: SESSION_HEADER },
+  )
   return response.json()
 }
 
