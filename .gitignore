@@ -25,6 +25,7 @@ dist-ssr/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+build-release.log*
 
 # Archivos del sistema operativo (si usas Mac o Windows)
 .DS_Store
