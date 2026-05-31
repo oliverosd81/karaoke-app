@@ -61,14 +61,14 @@ Guests join the session by scanning a QR code displayed on the TV. From their mo
 
 ### Security
 
-The backend is publicly reachable, so every surface (HTTP and Socket.io) is authenticated with a shared **session secret** (`SESSION_SECRET`):
+The backend is publicly reachable, so every surface (HTTP and Socket.io) is authenticated with a shared **session secret** (`SESSION_SECRET`). **Status: deployed and enforced** — verified against production on 2026-05-31 (`/spotify/*` returns `401` without the header, and socket handshakes without a valid secret are rejected with `unauthorized`).
 
 - The **backend** requires the `x-session-secret` header on all `/spotify/*` routes and the secret in `handshake.auth.secret` for every socket connection. `play_with_countdown` additionally checks that the caller is the registered TV (`socket.id === connectedClients.tv`).
 - The **TV app** carries the secret in its build (`tvapp/.env`) and sends it on every request. It also embeds the secret in the QR code (`?s=...`).
 - **Guests** receive the secret by scanning the QR; the web app persists it in `localStorage`. Anyone who never saw the QR cannot use the API.
-- The backend is **fail-open** when `SESSION_SECRET` is unset, which enables a **phased rollout**.
+- The backend is **fail-open** only when `SESSION_SECRET` is unset (the mechanism that enabled the original phased rollout). In production the env var is set, so enforcement is active.
 
-> ⚠️ **Phased rollout (mandatory order)** — setting `SESSION_SECRET` on Render is what *activates* enforcement, so do it last:
+> ⚠️ **Phased rollout (for reference / re-deploys)** — setting `SESSION_SECRET` on Render is what *activates* enforcement, so do it last. This rollout is already complete in production; the order matters only if you ever redeploy from scratch:
 > 1. Deploy the backend (no env var yet → fail-open).
 > 2. Rebuild + reinstall the TV APK with `SESSION_SECRET`.
 > 3. Deploy the web app.
@@ -111,16 +111,26 @@ Fire TV App  ←──WebSocket──→  Backend Server  ←──WebSocket─�
 - Real-time synchronized lyrics display (LRCLIB)
 - Album art, track name, artist, and progress bar
 - Queue display with user attribution
-- Playback controls (play, pause, skip, previous)
-- Dynamic QR code for guest access
-- Automatic navigation to player screen when a track starts
+- Idle screen / screensaver with an animated (pulsing) QR code for guest access
+- Animated 3-2-1 countdown before each song
+- Real-time applause animations (floating 👏 + sparkles + special celebration on 5 claps)
+- "Up next" banner when ~1 minute remains
+- Per-song result overlay (average stars + applause)
+- Session ranking screen (Fire TV remote menu button)
+- Auto-advance through the queue and automatic return to idle when empty
+- Always-on display (`FLAG_KEEP_SCREEN_ON`)
 - Auto token refresh every 30 minutes
 
 ### Mobile Web App
 - Join session by scanning QR code — no install required
-- Enter display name to identify in the queue
+- Enter display name to identify in the queue (persisted 12h)
 - Search songs via Spotify API
-- Add songs to the shared queue
+- Add songs to the shared queue — **limit of 2 songs per user**
+- Applause button 👏
+- Star rating (1-5) during the song and a 10s post-song voting window
+- "You're up next" notification (~35s before singing) + personal countdown
+- Special "that was you!" message for the current singer
+- Previous song result banner
 - Real-time connection status indicator
 
 ### Backend
@@ -128,15 +138,30 @@ Fire TV App  ←──WebSocket──→  Backend Server  ←──WebSocket─�
 - Spotify Connect API proxy (play, pause, next, previous, search, devices)
 - Real-time queue management via Socket.io
 - 1-second polling of currently playing track
+- Applause batching (150ms window)
+- "Up next" notifications: TV banner at ~60s, mobile alert at ~35s
+- Auto-advance with countdown when a track ends
+- Per-song voting system (stars + applause) with a 10s voting window
+- Session ranking (70% stars + 30% normalized applause) and per-singer history
 - Session-secret authentication on all HTTP and Socket.io surfaces (the Spotify token never leaves the server)
 
-### Planned Features (Roadmap)
-- [ ] Animated countdown before each song
-- [ ] Applause / voting system from mobile
-- [ ] "You're up next" push notification
-- [ ] Song limit per user
-- [ ] Idle screensaver with animated QR
-- [ ] Session history
+### Roadmap
+
+All originally planned features have shipped (countdown, applause/voting, "you're up
+next", per-user song limit, animated idle QR, session history). Possible future work:
+
+- [ ] Automated test coverage for the TV app (backend + web mobile are covered — see [Testing](#testing))
+- [ ] Persisting session history beyond the in-memory lifetime
+
+---
+
+## Testing
+
+| Suite | Command | What it covers |
+|---|---|---|
+| Backend (integration) | `cd backend && npm test` | Jest spins up the real server with a mocked Spotify API (`backend/test/axiosMock.js`) and real Socket.io clients. Covers session-secret auth, per-user queue limit, applause batching, TV-only `play_with_countdown`, and the full voting → 10s window → result → ranking flow (11 tests). |
+| Mobile web (components) | `cd web-mobile && npm test` | Vitest + Testing Library for `StarRating` and `VotingWindow`, including the singer's "that was you!" message and the 10s countdown (14 tests). |
+| Manual end-to-end | — | Checklist for a real session (Fire TV + Spotify + phones): [`docs/TESTING_MANUAL.md`](docs/TESTING_MANUAL.md). |
 
 ---
 
