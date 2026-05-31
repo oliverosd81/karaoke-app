@@ -75,13 +75,18 @@ Para desarrollo local hay que apuntar las URLs (backend/web) a la IP del PC en l
 - Requiere Spotify Premium para reproducción
 - El Web Playback SDK NO funciona en WebView de Android — se usa Spotify Connect API
 
-## Seguridad — secreto de sesión (issue #21)
+## Seguridad — secreto de sesión (issue #21) — ✅ DESPLEGADO Y ACTIVO
 El backend es público y antes no autenticaba ninguna superficie. Se introdujo un
-`SESSION_SECRET` compartido que autentica la TV y a los invitados:
+`SESSION_SECRET` compartido que autentica la TV y a los invitados.
+**Verificado el 2026-05-31 contra producción**: `/spotify/*` sin la cabecera
+devuelve `401` y el handshake del socket sin secreto (o con uno falso) es
+rechazado con `unauthorized`. Es decir, `SESSION_SECRET` ya está definido en
+Render y la validación está ACTIVA (ya no opera en fail-open).
 - **Backend**: env var `SESSION_SECRET` (Render). Middleware `requireSessionSecret`
   exige la cabecera `x-session-secret` en `/spotify/*`; `io.use()` exige el secreto
   en `handshake.auth.secret`. `play_with_countdown` valida `socket.id === connectedClients.tv`.
-  **Fail-open** si la env var no está definida (permite despliegue por fases).
+  **Fail-open** solo si la env var NO está definida (mecanismo para despliegue por
+  fases; en producción ya está definida, así que no aplica).
 - **TV app**: `SESSION_SECRET` en `tvapp/.env` (vía `@env`). Va en el handshake del
   socket, en la cabecera de las llamadas `/spotify/*`, y se inyecta en el QR (`?s=...`).
 - **Web móvil**: lee el secreto de `?s=` en la URL del QR, lo persiste en `localStorage`,
@@ -213,38 +218,49 @@ Archivo único con todo el servidor. Estructura principal:
 ## Siempre escribir el comentario para hacer el commit y push
 - Yo me encargo de hacer el commit y push, sólo tienes que escribir el comentario de los cambios que estamos aplicando.
 
+## Testing
+- **Backend (integración)**: `cd backend && npm test` — 11 tests con Jest que
+  levantan el servidor real con la API de Spotify mockeada (`backend/test/axiosMock.js`)
+  y clientes Socket.io de prueba. Cubren auth (SESSION_SECRET), límite de cola,
+  batching de aplausos, `play_with_countdown` solo desde la TV, y el flujo completo
+  de votación → ventana 10s → `song_result` → ranking.
+- **Web móvil (componentes)**: `cd web-mobile && npm test` — 14 tests con Vitest +
+  Testing Library de `StarRating` y `VotingWindow` (incluido el mensaje del cantante
+  "¡Eso fue tuyo!" y la cuenta atrás de 10s).
+- **Manual end-to-end**: checklist con hardware/Spotify reales en
+  [docs/TESTING_MANUAL.md](docs/TESTING_MANUAL.md) (15 secciones).
+
 ## Problemas pendientes (continuar aquí)
 
-### 1. Estrellas no aparecen en el móvil durante la canción
-El evento `track_update` no incluía `singerName`. Fix aplicado en backend:
-```js
-io.emit('track_update', {
-  ...track,
-  singerName: currentSinger?.name || null,
-})
-```
-**Verificar que este fix está aplicado en backend/index.js**
+### 1. Estrellas en el móvil durante la canción — ✅ verificado por tests
+El evento `track_update` ahora incluye `singerName` (backend/index.js). Cubierto por
+el flujo de votación de `backend/test/integration.test.js` (el `track_update` emitido
+trae `singerName`) y por `VotingWindow.test.jsx`. Pendiente solo confirmación visual
+en sesión real (sección 8 del checklist manual).
 
-### 2. Siguiente canción empieza antes de que termine el resultado
-El auto-avance no esperaba la ventana de votación (10s) + resultado TV (6s).
-Fix aplicado: delay de 17s antes del countdown del auto-avance.
-**Verificar que este fix está aplicado en backend/index.js en pollCurrentTrack**
+### 2. Solape de la siguiente canción con el resultado — ✅ verificado por tests
+El auto-avance espera ventana de votación (10s) + resultado antes del countdown
+(~19s en `pollCurrentTrack`). La secuencia votación → `song_result` está cubierta por
+`backend/test/integration.test.js`. Pendiente solo confirmación de tiempos en sesión
+real (sección 11 del checklist manual).
 
-### 3. Pendiente de pruebas completas
-- Verificar votación con estrellas en móvil durante canción
-- Verificar ventana de votación 10s post-canción
-- Verificar resultado en TV con pausa correcta
-- Verificar ranking en TV con botón menú
-- Verificar que el cantante ve "¡Eso fue tuyo!" en lugar de estrellas
+### 3. Pendiente de confirmación visual en sesión real
+La lógica está cubierta por los tests automatizados; falta validar con hardware
+(ver [docs/TESTING_MANUAL.md](docs/TESTING_MANUAL.md)):
+- Votación con estrellas en móvil durante canción (sección 8)
+- Ventana de votación 10s post-canción (sección 9)
+- Resultado en TV con pausa correcta (sección 10)
+- Ranking en TV con botón menú (sección 13)
+- Que el cantante ve "¡Eso fue tuyo!" en lugar de estrellas (sección 9.4)
 
 ## Próximos pasos
-1. Completar pruebas del sistema de votación
+1. Pasar el checklist manual end-to-end en una sesión real ([docs/TESTING_MANUAL.md](docs/TESTING_MANUAL.md)).
 2. Ajustes de UI (pendiente archivo .md con especificaciones)
-3. Vulnerabilidades de seguridad del backend público (issue #21): **las 4 Vulns
-   High están resueltas** (Vuln 1 filtración del token; Vulns 2/3/4 vía el secreto
-   de sesión — ver sección "Seguridad — secreto de sesión"). Pendiente: completar
-   el despliegue por fases y definir `SESSION_SECRET` en Render para activar la
-   validación.
+3. Vulnerabilidades de seguridad del backend público (issue #21): ✅ **CERRADO**.
+   Las 4 Vulns High están resueltas (Vuln 1 filtración del token; Vulns 2/3/4 vía el
+   secreto de sesión) y el despliegue está completo: `SESSION_SECRET` definido en
+   Render y validación activa, verificado contra producción el 2026-05-31 (ver
+   sección "Seguridad — secreto de sesión").
 
 ### Build de producción — ✅ COMPLETADO
 - Backend → Render.com (Docker) — `https://api.karaoke-onfire.danidev.eu`
