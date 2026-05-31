@@ -248,6 +248,12 @@ export default function App() {
       setCurrentSinger(track.singerName || null)
       setLastSongResult(null)
       setVotingWindow(null)
+      // Al empezar una canción nueva, el aviso "eres el siguiente" deja de ser
+      // válido: limpiamos isNext/nextTrack para que la tarjeta "A CONTINUACIÓN"
+      // desaparezca sola (antes solo se quitaba recargando la página, porque
+      // isNext únicamente se reseteaba en session_ended).
+      setIsNext(false)
+      setNextTrack(null)
     })
 
     /**

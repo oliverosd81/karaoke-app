@@ -220,6 +220,7 @@ let tvDisconnectTimeout = null
 const endSession = () => {
   connectedClients.queue = []
   sessionData = { songs: [], currentSong: null }
+  votingSong = null
   io.emit('queue_updated', { queue: [] })
   io.emit('session_ended')
   connectedClients.users = []
@@ -262,6 +263,15 @@ let sessionData = {
   currentSong: null
 }
 
+/**
+ * Canción que está actualmente en su ventana de votación post-canción.
+ * Cuando una canción termina la sacamos de `currentSong` y la guardamos aquí
+ * durante los 10 s de la ventana, de modo que el handler 'vote' siga aceptando
+ * los votos del "votar ahora" (antes se descartaban porque currentSong ya era
+ * null al abrir la ventana). null cuando no hay ventana abierta.
+ */
+let votingSong = null
+
 const startSongTracking = (track, singerName) => {
   sessionData.currentSong = {
     trackId: track.id,
@@ -274,10 +284,43 @@ const startSongTracking = (track, singerName) => {
   }
 }
 
-const finishSongTracking = () => {
-  if (!sessionData.currentSong) return null
+/**
+ * Abre la ventana de votación de la canción que acaba de terminar.
+ *
+ * En lugar de finalizar la canción inmediatamente (lo que ponía currentSong a
+ * null y hacía que el handler 'vote' rechazara los votos de la ventana), la
+ * movemos a `votingSong` para que siga recibiendo votos durante los 10 s. Al
+ * cerrarse la ventana se finaliza con TODOS los votos y se emite el resultado.
+ */
+const openVotingWindow = () => {
+  if (!sessionData.currentSong) return
 
-  const song = sessionData.currentSong
+  votingSong = sessionData.currentSong
+  sessionData.currentSong = null
+
+  io.emit('voting_window_open', {
+    singerName: votingSong.singerName,
+    duration: 10000,
+  })
+
+  setTimeout(() => {
+    const finishedSong = finalizeVotingSong()
+    io.emit('voting_window_closed')
+    if (finishedSong) io.emit('song_result', { song: finishedSong })
+  }, 10000)
+}
+
+/**
+ * Cierra la ventana de votación: calcula la media de estrellas con todos los
+ * votos recibidos (durante la canción y durante la ventana), archiva la canción
+ * en el historial de la sesión y la devuelve para emitir su resultado.
+ */
+const finalizeVotingSong = () => {
+  if (!votingSong) return null
+
+  const song = votingSong
+  votingSong = null
+
   const voteValues = Object.values(song.votes)
   const avgStars = voteValues.length > 0
     ? voteValues.reduce((a, b) => a + b, 0) / voteValues.length
@@ -291,7 +334,6 @@ const finishSongTracking = () => {
   }
 
   sessionData.songs.push(finishedSong)
-  sessionData.currentSong = null
 
   return finishedSong
 }
@@ -406,20 +448,10 @@ const pollCurrentTrack = async () => {
       }
 
       if (track.id !== lastTrackId) {
-        // Finalizar canción anterior
+        // Finalizar canción anterior: abrir la ventana de votación (los votos
+        // del "votar ahora" se siguen registrando durante los 10 s de ventana).
         if (lastTrackId && sessionData.currentSong) {
-          const finishedSong = finishSongTracking()
-          if (finishedSong) {
-            io.emit('voting_window_open', {
-              singerName: finishedSong.singerName,
-              duration: 10000,
-            })
-            setTimeout(() => {
-              const updatedSong = sessionData.songs[sessionData.songs.length - 1]
-              io.emit('voting_window_closed')
-              io.emit('song_result', { song: updatedSong })
-            }, 10000)
-          }
+          openVotingWindow()
         }
 
         lastTrackId = track.id
@@ -458,19 +490,7 @@ const pollCurrentTrack = async () => {
 
           // Abrir ventana de votación cuando termina la canción (~3s)
           setTimeout(() => {
-            const finishedSong = finishSongTracking()
-            if (finishedSong) {
-              io.emit('voting_window_open', {
-                singerName: finishedSong.singerName,
-                duration: 10000,
-              })
-              // Cerrar ventana de votación y mostrar resultado (10s después)
-              setTimeout(() => {
-                const updatedSong = sessionData.songs[sessionData.songs.length - 1]
-                io.emit('voting_window_closed')
-                io.emit('song_result', { song: updatedSong })
-              }, 10000)
-            }
+            openVotingWindow()
           }, 3000)
 
           if (connectedClients.queue.length > 0) {
@@ -602,11 +622,15 @@ io.on('connection', (socket) => {
   })
 
   socket.on('vote', ({ userName, stars }) => {
-    if (!sessionData.currentSong) return
-    if (userName === sessionData.currentSong.singerName) return
-    sessionData.currentSong.votes[userName] = stars
+    // Durante la ventana de votación post-canción la canción vive en votingSong
+    // (currentSong ya es null); durante la reproducción vive en currentSong.
+    // Priorizamos votingSong: la ventana es el momento explícito de votar.
+    const target = votingSong || sessionData.currentSong
+    if (!target) return
+    if (userName === target.singerName) return
+    target.votes[userName] = stars
     console.log(`Voto de ${userName}: ${stars} estrellas`)
-    const voteCount = Object.keys(sessionData.currentSong.votes).length
+    const voteCount = Object.keys(target.votes).length
     io.emit('vote_update', { voteCount })
   })
 
@@ -646,7 +670,7 @@ io.on('connection', (socket) => {
       // al rehidratar el estado tras reconectarse (cierre/apertura del navegador).
       socket.emit('track_update', {
         ...spotifyCurrentTrack,
-        singerName: sessionData.currentSong?.singerName || null,
+        singerName: (sessionData.currentSong || votingSong)?.singerName || null,
       })
     }
   })
