@@ -16,7 +16,8 @@
  *
  *  3. CelebrationEmoji: emojis grandes de celebración (🎉🎊🥳...) que aparecen
  *     en 3 posiciones fijas de la pantalla con animación spring.
- *     SOLO si algún usuario ha aplaudido 5 o más veces seguidas (heavyUser).
+ *     SOLO cuando una ráfaga de aplausos supera el umbral (CELEBRATION_BURST_THRESHOLD):
+ *     el momento "the crowd goes wild" en que varios invitados aplauden a la vez.
  *
  * Todos los efectos son autolimpiantes: cada elemento se elimina del estado
  * cuando su animación termina, evitando acumulación de elementos en memoria.
@@ -43,6 +44,15 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window')
 
 /** Pool completo de emojis de celebración disponibles para la animación de celebración. */
 const CELEBRATION_EMOJIS = ['🎉', '🎊', '🥳', '🙌', '⭐', '🔥', '💥', '🎶', '🎤', '🏆']
+
+/**
+ * Umbral de aplausos en una sola ráfaga (count del `clap_burst`, suma de todos los
+ * usuarios en la ventana de batching de 150ms del backend) para disparar la
+ * animación de celebración. Antes se exigía que UN usuario llegara a 5 dentro de
+ * la misma ventana, condición inalcanzable porque el backend vacía el batch cada
+ * 150ms. Ahora basta con que el público aplauda fuerte a la vez. Ajustable.
+ */
+const CELEBRATION_BURST_THRESHOLD = 5
 
 /**
  * Selecciona 3 emojis aleatorios del pool de celebración, barajando el array.
@@ -159,7 +169,7 @@ const Sparkle = ({ id, startX, startY, color, onDone }) => {
  *
  * Emoji grande de celebración que aparece en una posición fija de la pantalla
  * con animación spring de entrada y fade-out al final.
- * Se muestra cuando un usuario ha aplaudido 5 o más veces consecutivas.
+ * Se muestra cuando una ráfaga de aplausos supera CELEBRATION_BURST_THRESHOLD.
  *
  * Secuencia de animación:
  *  1. Delay según posición (stagger de 120ms entre emojis)
@@ -283,10 +293,12 @@ export default function ApplauseOverlay() {
 
     // Handler nombrado: pasarlo a socket.off para no borrar listeners de otros
     // componentes que pudieran escuchar clap_burst en el futuro.
-    const onClapBurst = ({ count, users }) => {
-      const heavyUser = Object.entries(users).find(([_, c]) => c >= 5)
+    const onClapBurst = ({ count }) => {
+      // Celebración cuando la ráfaga (count = suma de todos los usuarios en la
+      // ventana de batching de 150ms del backend) supera el umbral.
+      const isBigBurst = count >= CELEBRATION_BURST_THRESHOLD
 
-      const newCelebrations = heavyUser
+      const newCelebrations = isBigBurst
         ? getRandomEmojis().map((emoji, i) => ({
             id: Date.now() + i + Math.random(),
             emoji,

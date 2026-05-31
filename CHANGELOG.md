@@ -12,6 +12,27 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 
 ---
 
+## [1.0.12] — 2026-05-31
+
+Se arregla la animación de celebración de aplausos en la TV y se añade cobertura de tests automatizados (backend y web móvil) más un checklist de pruebas manuales.
+
+### Corregido
+- **TV app — `ApplauseOverlay`**: la animación de celebración especial (emojis grandes 🎉🎊🥳) no se disparaba nunca. La condición exigía que **un mismo usuario** acumulara 5 aplausos dentro de la ventana de batching de 150 ms del backend, que se vacía cada 150 ms — inalcanzable tocando la pantalla. Ahora se dispara cuando la **ráfaga** (`count` del `clap_burst`, suma de todos los usuarios en la ventana) supera `CELEBRATION_BURST_THRESHOLD` (5): el momento "the crowd goes wild" cuando varios invitados aplauden a la vez. Umbral extraído a constante ajustable.
+
+### Añadido
+- **Testing — Backend**: suite de integración con Jest (`backend/test/`) que levanta el servidor real con la API de Spotify mockeada y clientes Socket.io de prueba. Cubre autenticación (`SESSION_SECRET`), límite de cola por usuario, batching de aplausos, `play_with_countdown` solo desde la TV y el flujo completo de votación → ventana 10 s → `song_result` → ranking (11 tests). `npm test` en `backend/`.
+- **Testing — Web móvil**: tests de componentes con Vitest + Testing Library (`StarRating`, `VotingWindow`), incluido el mensaje del cantante "¡Eso fue tuyo!" y la cuenta atrás de 10 s (14 tests). `npm test` en `web-mobile/`.
+- **Testing — Manual**: checklist de verificación end-to-end con hardware/Spotify reales en `docs/TESTING_MANUAL.md` (15 secciones).
+
+### Documentación
+- **AGENTS.md**: el issue #21 (seguridad del backend público) pasa a **cerrado** — verificado contra producción el 2026-05-31 que `SESSION_SECRET` está activo en Render (HTTP y socket rechazan sin el secreto). Nueva sección "Testing" y reclasificación de los pendientes #1/#2 como verificados por tests.
+- **README**: las "Planned Features" se marcan como entregadas (todas implementadas) y se amplían las secciones de Features; nueva sección "Testing"; la sección "Security" refleja que el secreto de sesión ya está desplegado y activo. Badge de versión `1.0.8 → 1.0.12`.
+
+### Cambiado
+- **Bump versiones**: TV app `1.0.7 → 1.0.8` (`versionCode 8 → 9`). Backend y web móvil sin cambios de runtime (solo se añadió tooling de tests como `devDependencies`).
+
+---
+
 ## [1.0.11] — 2026-05-30
 
 El banner "eres el siguiente" de la web móvil se cierra solo a los 5 s.
@@ -316,7 +337,13 @@ Primera versión pública estable. Despliegue a producción de las tres apps.
 - Ajustes de IP de los dispositivos en desarrollo.
 - Ajuste visual y secuencial de las letras en pantalla.
 
-[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.6...HEAD
+[Unreleased]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.12...HEAD
+[1.0.12]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.11...v1.0.12
+[1.0.11]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.10...v1.0.11
+[1.0.10]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.9...v1.0.10
+[1.0.9]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.8...v1.0.9
+[1.0.8]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.7...v1.0.8
+[1.0.7]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.6...v1.0.7
 [1.0.6]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.5...v1.0.6
 [1.0.5]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.4...v1.0.5
 [1.0.4]: https://github.com/oliverosd81/karaoke-app/compare/v1.0.3...v1.0.4

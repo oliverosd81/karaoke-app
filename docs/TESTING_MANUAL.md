@@ -25,54 +25,54 @@ Leyenda de resultado: ✅ OK · ⚠️ con matices · ❌ falla (anotar abajo).
 
 | # | Paso | Resultado esperado | ✅/❌ |
 |---|------|--------------------|------|
-| 1.1 | Abrir la app en la TV | Carga sin crash; si no hay token, va a LoginScreen | |
-| 1.2 | Login con Spotify (WebView) | OAuth completa y vuelve a la app autenticada | |
-| 1.3 | Llegar a IdleScreen | Se ve el QR, la cola (vacía) y los dispositivos Spotify activos | |
-| 1.4 | Versión visible | Aparece el número de versión en la TV | |
+| 1.1 | Abrir la app en la TV | Carga sin crash; si no hay token, va a LoginScreen | ✅ |
+| 1.2 | Login con Spotify (WebView) | OAuth completa y vuelve a la app autenticada | ✅ |
+| 1.3 | Llegar a IdleScreen | Se ve el QR, la cola (vacía) y los dispositivos Spotify activos | ✅ |
+| 1.4 | Versión visible | Aparece el número de versión en la TV | ✅ |
 
 ## 2. Seguridad / conexión (secreto de sesión, issue #21)
 
 | # | Paso | Resultado esperado | ✅/❌ |
 |---|------|--------------------|------|
-| 2.1 | Escanear el QR con el móvil | La web abre con `?s=...` y conecta (no "Conexión rechazada") | |
-| 2.2 | Abrir la web SIN el QR (URL directa `https://karaoke-onfire.danidev.eu`) | Muestra el mensaje de **conexión rechazada** (no "Conectando..." infinito) | |
-| 2.3 | Recargar la pestaña tras escanear | Sigue conectada (el secreto persiste en `localStorage`) | |
-| 2.4 | Versión visible en la web | Aparece el número de versión en la web móvil | |
+| 2.1 | Escanear el QR con el móvil | La web abre con `?s=...` y conecta (no "Conexión rechazada") | ✅ |
+| 2.2 | Abrir la web SIN el QR (URL directa `https://karaoke-onfire.danidev.eu`) | Muestra el mensaje de **conexión rechazada** (no "Conectando..." infinito) | ✅ |
+| 2.3 | Recargar la pestaña tras escanear | Sigue conectada (el secreto persiste en `localStorage`) | ✅ |
+| 2.4 | Versión visible en la web | Aparece el número de versión en la web móvil | ✅ |
 
 ## 3. Unirse y persistencia del nombre
 
 | # | Paso | Resultado esperado | ✅/❌ |
 |---|------|--------------------|------|
-| 3.1 | Introducir nombre en JoinScreen y unirse | Pasa a SearchScreen; la TV muestra que el usuario entró | |
-| 3.2 | Cambiar de app y volver a la pestaña | Reconecta y **mantiene el nombre** sin volver a pedirlo | |
-| 3.3 | (Opcional, 12h) Volver al día siguiente | El nombre caducó: vuelve a pedir el nombre (TTL 12h) | |
+| 3.1 | Introducir nombre en JoinScreen y unirse | Pasa a SearchScreen; la TV muestra que el usuario entró | ✅ |
+| 3.2 | Cambiar de app y volver a la pestaña | Reconecta y **mantiene el nombre** sin volver a pedirlo | ✅ |
+| 3.3 | (Opcional, 12h) Volver al día siguiente | El nombre caducó: vuelve a pedir el nombre (TTL 12h) | ✅ |
 
 ## 4. Búsqueda y cola (límite 2 por usuario)
 
 | # | Paso | Resultado esperado | ✅/❌ |
 |---|------|--------------------|------|
-| 4.1 | Buscar una canción | Aparecen resultados de Spotify con carátula | |
-| 4.2 | Añadir 1 canción | Aparece en la cola de la TV y de los móviles | |
-| 4.3 | Añadir una 2ª canción (mismo usuario) | Se añade (total 2 de ese usuario) | |
-| 4.4 | Intentar añadir una 3ª (mismo usuario) | Banner "Ya tienes 2 canciones..." y NO se añade | |
-| 4.5 | Otro usuario añade su canción | Se añade sin problema (límite es por usuario) | |
+| 4.1 | Buscar una canción | Aparecen resultados de Spotify con carátula | ✅ |
+| 4.2 | Añadir 1 canción | Aparece en la cola de la TV y de los móviles | ✅ |
+| 4.3 | Añadir una 2ª canción (mismo usuario) | Se añade (total 2 de ese usuario) | ✅ |
+| 4.4 | Intentar añadir una 3ª (mismo usuario) | Banner "Ya tienes 2 canciones..." y NO se añade | ✅ |
+| 4.5 | Otro usuario añade su canción | Se añade sin problema (límite es por usuario) | ✅ |
 
 ## 5. Reproducción, countdown y letras
 
 | # | Paso | Resultado esperado | ✅/❌ |
 |---|------|--------------------|------|
-| 5.1 | Iniciar la primera canción desde la TV | Countdown animado 3 → 2 → 1, luego suena en Spotify | |
-| 5.2 | Countdown personal en el móvil del cantante | El móvil del cantante muestra su countdown 3 → 2 → 1 | |
-| 5.3 | PlayerScreen en la TV | Carátula, barra de progreso avanzando y letras sincronizadas (LRCLIB) | |
-| 5.4 | Canción sin letras en LRCLIB | No crashea; muestra estado sin letras de forma elegante | |
+| 5.1 | Iniciar la primera canción desde la TV | Countdown animado 3 → 2 → 1, luego suena en Spotify | ✅ |
+| 5.2 | Countdown personal en el móvil del cantante | El móvil del cantante muestra su countdown 3 → 2 → 1 | ✅ |
+| 5.3 | PlayerScreen en la TV | Carátula, barra de progreso avanzando y letras sincronizadas (LRCLIB) | ✅ |
+| 5.4 | Canción sin letras en LRCLIB | No crashea; muestra estado sin letras de forma elegante | ✅ |
 
 ## 6. Aplausos en tiempo real
 
 | # | Paso | Resultado esperado | ✅/❌ |
 |---|------|--------------------|------|
-| 6.1 | Pulsar 👏 en un móvil | En la TV aparecen 👏 flotantes + sparkles | |
-| 6.2 | Varios usuarios aplauden rápido | Se agrupan (batching 150ms) sin saturar la animación | |
-| 6.3 | 5 aplausos seguidos | Se dispara la animación de celebración especial | |
+| 6.1 | Pulsar 👏 en un móvil | En la TV aparecen 👏 flotantes + sparkles | ✅ |
+| 6.2 | Varios usuarios aplauden rápido | Se agrupan (batching 150ms) sin saturar la animación | ✅ |
+| 6.3 | Ráfaga de aplausos del público (varios a la vez) | Se dispara la animación de celebración especial | 🔧 fix aplicado (disparador por ráfaga ≥ 5, antes inalcanzable) — pendiente rebuild APK + re-test |
 
 ## 7. Avisos "te toca pronto"
 

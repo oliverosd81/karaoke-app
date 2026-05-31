@@ -2,7 +2,7 @@
 
 > A real-time karaoke experience powered by Spotify — built for Fire TV with a mobile companion web app.
 
-![Version](https://img.shields.io/badge/version-1.0.8-brightgreen)
+![Version](https://img.shields.io/badge/version-1.0.12-brightgreen)
 ![React Native](https://img.shields.io/badge/React%20Native-TVOS-blue)
 ![Node.js](https://img.shields.io/badge/Node.js-v20-green)
 ![Spotify](https://img.shields.io/badge/Spotify-Connect%20API-1db954)
