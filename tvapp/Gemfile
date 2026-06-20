@@ -7,7 +7,10 @@ ruby ">= 2.6.10"
 gem 'cocoapods', '>= 1.13'
 gem 'activesupport', '>= 7.2.3.1'
 gem 'xcodeproj', '< 1.26.0'
-gem 'concurrent-ruby', '< 1.3.4'
+# concurrent-ruby >= 1.3.7 corrige GHSA-h8w8-99g7-qmvj (HIGH). El pin previo
+# (< 1.3.4) existía por el crash "uninitialized constant Logger" de CocoaPods,
+# ya mitigado por `gem 'logger'` declarado más abajo.
+gem 'concurrent-ruby', '>= 1.3.7'
 
 # Ruby 3.4.0 has removed some libraries from the standard library.
 gem 'bigdecimal'
