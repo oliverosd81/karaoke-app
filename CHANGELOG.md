@@ -9,6 +9,22 @@ El formato sigue las pautas de [Keep a Changelog](https://keepachangelog.com/es-
 ### Pendiente
 - Mover el estado en memoria del backend (cola, ranking, sessionData) a Redis/Upstash para permitir reinicios sin perder sesión.
 - Convertir la web móvil en PWA instalable.
+- **Dev-only** — `js-yaml` (DoS de complejidad cuadrática) llega vía el toolchain de jest/babel en `backend/` y `tvapp/`. Son `devDependencies` (solo tests/build, nunca producción). Se espera el parche upstream de jest/js-yaml; se descarta el "fix" de npm porque degradaría jest a v25 (cambio mayor que rompería los tests).
+
+---
+
+## [1.0.13] — 2026-06-20
+
+Actualización de dependencias para resolver alertas de seguridad de Dependabot. Solo cambian los `package-lock.json` (dependencias transitivas dentro de los rangos ya declarados); no se modifica ningún `package.json` ni la lógica de la app.
+
+### Seguridad
+- **TV app — `ws` (HIGH)**: agotamiento de memoria (DoS) por fragmentos/chunks diminutos. Resuelto al actualizar la cadena de `socket.io-client`: `engine.io-client` → `ws@8.21.0` (fuera del rango vulnerable `8.0.0–8.20.1`). En React Native `socket.io-client` usa el `WebSocket` nativo, por lo que la exposición real era baja, pero se cierra la alerta.
+- **TV app — `joi` (MODERATE)**: `RangeError` no capturado ante input profundamente anidado vía esquemas recursivos `link()`. Actualizado a `joi@17.13.4`.
+- **Web móvil — `@babel/core` (LOW)**: lectura arbitraria de archivos vía comentario `sourceMappingURL` (solo build/dev). Actualizado a `@babel/core@7.29.7`. `npm audit` en `web-mobile/` queda en **0 vulnerabilidades**.
+
+### Notas
+- El bump de `ws` en `tvapp` toca el bundle nativo: requiere rebuild del APK para llegar al Fire TV.
+- Tests verificados tras los cambios: web móvil 14/14 (Vitest). Backend sin cambios.
 
 ---
 
